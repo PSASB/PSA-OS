@@ -66,10 +66,39 @@ try{
   $g=WindowTest $paths[1].InnerText 'WPS5' $false
   Report 'INPUT HOME GAME'
   VerifyHome 'GAME'
+  function CheckVisible($app,$label){
+   for($k=0;$k -lt 25;$k++){
+    $app.Refresh();$ui.Refresh()
+    if(!$app.HasExited -and $app.Responding -and $app.MainWindowHandle -ne 0 -and ![Lab.State]::IsIconic($app.MainWindowHandle) -and [Lab.State]::IsIconic($ui.MainWindowHandle)){
+     Report "ACTIVE $label";return
+    }
+    Start-Sleep 1
+   }
+   throw "Could not activate $label"
+  }
+  Report 'INPUT REOPEN GAME'
+  Start-Sleep 6
+  $g=WindowTest $paths[1].InnerText 'WPS5' $false
+  CheckVisible $g 'GAME AGAIN'
+  Report 'INPUT DIRECT WORK'
+  $w=WindowTest $paths[0].InnerText 'WacOS' $false
+  CheckVisible $w 'WORK DIRECT'
+  Start-Sleep 35
+  Report 'INPUT DIRECT GAME'
+  for($k=0;$k -lt 35;$k++){
+   Start-Sleep 2
+   if(!(Get-Process WacOSShell -ErrorAction SilentlyContinue)){break}
+  }
+  if(Get-Process WacOSShell -ErrorAction SilentlyContinue){throw 'Workstation did not exit'}
+  $g=WindowTest $paths[1].InnerText 'WPS5' $false
+  CheckVisible $g 'GAME DIRECT'
+  Report 'INPUT FINAL HOME'
+  VerifyHome 'FINAL'
   Report 'RETURN VERIFIED';Start-Sleep 5
   Report 'PSA TEST COMPLETE';return
  }
  Report 'PSA DESKTOP'
+ if($VMTest){Set-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl' -Name AutoReboot -Value 0}
  if(!(Test-Path $selector)){throw 'Missing OEM selector'}
  if(!(Test-Path (Join-Path $PSScriptRoot 'PSA.ps1'))){throw 'Missing headless CLI'}
  if((Test-Path $wa) -or (Test-Path $game) -or (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\SequoiaShell'))){throw 'Existing installation retained. Use a fresh profile.'}
@@ -98,7 +127,7 @@ try{
   $values=@(Get-Content -LiteralPath $prefs -Encoding UTF8 | Where-Object {$_ -notmatch '^\s*explorer\s*='})
   Set-Content -LiteralPath $prefs -Encoding UTF8 -Value (@('explorer=1')+$values)
   Report 'EXPLORER DESKTOP COMPATIBILITY'
-  Set-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl' -Name AutoReboot -Value 0
+
  }
  Report 'WACOS FULL'
  $file=Join-Path $base 'settings.xml'
