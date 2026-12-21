@@ -32,7 +32,7 @@ jobs:
               found=$(gh api repos/PSASB/PSA-OS/releases/$RID/assets | jq -r --arg n "$part" '.[]|select(.name==$n)|.digest')
               if [ "$found" = "$digest" ]; then break; fi
               if [ -n "$found" ]; then exit 1; fi
-              curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/octet-stream' --data-binary "@$part" "https://uploads.github.com/repos/PSASB/PSA-OS/releases/$RID/assets?name=$part" -o result.json && jq -e --arg d "$digest" '.digest==$d' result.json && break
+              curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/octet-stream' -X POST --upload-file "$part" "https://uploads.github.com/repos/PSASB/PSA-OS/releases/$RID/assets?name=$part" -o result.json && jq -e --arg d "$digest" '.digest==$d' result.json && break
               sleep 5
             done
             gh api repos/PSASB/PSA-OS/releases/$RID/assets | jq -e --arg n "$part" --arg d "$digest" 'any(.[]; .name==$n and .digest==$d)'
