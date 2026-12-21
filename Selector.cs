@@ -12,7 +12,7 @@ using System.Xml.Serialization;
 public class Preferences {
  public string[] Apps=new string[]{"",""};
  public string[] Art=new string[]{"",""};
- public bool Verse=true, Full=false;
+ public bool Verse=true, Full=true;
  public int First=0;
 }
 public class Selector : Window {
@@ -31,7 +31,7 @@ public class Selector : Window {
   Title="PSA OS";Width=1100;Height=655;WindowStartupLocation=WindowStartupLocation.CenterScreen;Background=board.Background;
   Content=new Viewbox{Child=board};
   Label("PSA OS",48,32,27).FontWeight=FontWeights.Bold;clock=Label("",948,38,19);
-  ActionButton("Customize",1060,30,Edit);ActionButton("Exit",1230,30,Close);
+  ActionButton("Customize",1060,30,Edit);ActionButton("Windows",1210,30,Close);
   status=Label("",207,714,16);status.Width=960;status.TextTrimming=TextTrimming.CharacterEllipsis;
   if(!test && File.Exists(file))try{using(var r=File.OpenRead(file)){var q=(Preferences)xml.Deserialize(r);if(q.Apps.Length!=2||q.Art.Length!=2||q.First<0||q.First>1)throw new Exception();p=q;}}catch{status.Text="Settings unreadable. Using defaults for this session.";}
   for(int i=0;i<2;i++){
@@ -42,14 +42,44 @@ public class Selector : Window {
   }
   verse=Label("பாதம் முதல் வானம் வரை எந்தன் களம்\nபார்வை படும் தூரம் ஆளப் போகும் நிலம்\nசேனை தேவையில்லை நானே எந்தன் பலம்",229,166,16);verse.FontFamily=new FontFamily("Nirmala UI");verse.Width=420;verse.TextAlignment=TextAlignment.Center;verse.IsHitTestVisible=false;verse.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=6,ShadowDepth=1};
   Label("A / D   Select       Enter   Open       Ctrl+Alt+Home   Return       C   Customize       F11   Full screen       Esc   Windows",207,677,17);
-  Refresh();FocusMode(p.First);if(p.Full)Fullscreen();
+  Refresh();FocusMode(p.First);if(p.Full&&!test)Fullscreen();
   PreviewKeyDown+=delegate(object o,KeyEventArgs e){if(editing||e.IsRepeat)return;switch(e.Key){case Key.A:case Key.Left:FocusMode(0);break;case Key.D:case Key.Right:FocusMode(1);break;case Key.Tab:FocusMode(1-active);break;case Key.Space:case Key.Enter:Launch();break;case Key.C:Edit();break;case Key.F11:Fullscreen();break;case Key.Escape:case Key.Back:Close();break;default:return;}e.Handled=true;};
   timer.Interval=TimeSpan.FromMilliseconds(80);timer.Tick+=delegate{CheckShell();clock.Text=DateTime.Now.ToString("HH:mm");if(IsActive&&!editing)Controller();};if(!test){Session();timer.Start();}Closed+=delegate{timer.Stop();};
  }
  void Fullscreen(){bool full=WindowStyle==WindowStyle.None;WindowState=WindowState.Normal;WindowStyle=full?WindowStyle.SingleBorderWindow:WindowStyle.None;if(!full)WindowState=WindowState.Maximized;}
  void FocusMode(int i){active=i;for(int j=0;j<2;j++)cards[j].BorderBrush=i==j?Brush("#F4DBAA"):Brushes.Transparent;}
+ Brush Scene(int i){
+  bool day=i==0;var g=new DrawingGroup();var rand=new Random(18);
+  using(var d=g.Open()){
+   Action<string,string> fill=(color,path)=>d.DrawGeometry(Brush(color),null,Geometry.Parse(path));
+   var sky=new LinearGradientBrush();sky.StartPoint=new Point(0,0);sky.EndPoint=new Point(0,1);
+   sky.GradientStops.Add(new GradientStop(Brush(day?"#235279":"#122B3D"),0));sky.GradientStops.Add(new GradientStop(Brush(day?"#91CEDE":"#669A91"),.42));sky.GradientStops.Add(new GradientStop(Brush(day?"#FBEAC0":"#FFCF95"),.65));
+   d.DrawRectangle(sky,null,new Rect(0,0,464,538));
+   if(day){
+    fill("#70FFFFEB","M0,223 Q63,218 85,199 Q119,171 158,207 L222,216 L0,229Z M280,188 Q317,187 347,160 Q385,140 422,174 L464,181 L464,197Z");
+    fill("#70958A","M0,310 Q90,269 180,302 T464,255 L464,538 L0,538Z");
+    fill("#97AC63","M0,290 Q130,335 268,303 Q410,270 464,310 V538 H0Z");
+    fill("#557A48","M0,346 Q205,258 464,369 V538 H0Z");
+    for(int n=0;n<1600;n++){int x=rand.Next(464),y=rand.Next(339,450);d.DrawLine(new Pen(Brush(n%3==0?"#99C1C470":"#88547239"),1),new Point(x,y),new Point(x+4,y-rand.Next(2,14)));}
+    fill("#192E32","M130,336 H331 V343 H321 V390 H315 V343 H145 V390 H139 V343 H130Z M226,274 H306 V326 H269 V333 H282 V336 H245 V333 H259 V326 H226Z");
+    fill("#94C2C0","M231,279 H301 V321 H231Z");fill("#396B75","M231,315 L250,297 L264,308 L279,288 L301,313 V321 H231Z");
+    d.DrawEllipse(Brush("#203236"),null,new Point(196,299),14,16);
+    fill("#22323A","M164,363 Q161,311 190,309 Q211,307 222,332 L244,333 V338 H211 L212,347 L246,358 L256,391 H243 L231,370 H205 L203,397 H195 L193,371 H161Z");
+   }else{
+    for(int n=0;n<110;n++)d.DrawEllipse(Brush("#A8FFFADE"),null,new Point(rand.Next(464),rand.Next(198)),.85,.85);
+    d.DrawEllipse(Brush("#32FFF5BE"),null,new Point(315,136),70,70);d.DrawEllipse(Brush("#FFEDC3"),null,new Point(315,136),53,53);
+    fill("#618686","M0,220 L67,138 L146,233 L206,166 L259,222 L355,139 L464,210 V538 H0Z");
+    fill("#B5C7B9","M180,195 L206,166 L243,206 L210,185 L202,191 L201,181Z M296,189 L355,139 L395,165 L352,152 L330,174 L329,166Z");
+    fill("#365F60","M0,178 L109,242 L155,239 L233,290 L368,214 L464,193 V538 H0Z");
+    fill("#173F41","M0,211 Q210,358 464,269 V538 H0Z");
+    for(int n=0;n<80;n++){int x=rand.Next(464);int y=325-(int)(.0014*(x-232)*(x-232));int h=rand.Next(16,66);d.DrawGeometry(Brush("#122F35"),null,Geometry.Parse(String.Format("M{0},{1} l9,{2} h-18Z",x,y-h,h+30)));}
+    fill("#11272B","M0,390 Q242,272 464,364 V538 H0Z");
+    fill("#E9C890","M226,330 L222,223 H202 V217 H225 V191 H222 V183 H242 V191 H239 V217 H263 V223 H242 L237,330Z");fill("#7E978C","M232,224 H241 L236,330 H232Z");
+   }
+  }g.Freeze();return new DrawingBrush(g){Stretch=Stretch.Fill};
+ }
  void Refresh(){for(int i=0;i<2;i++){
-  cards[i].Background=new LinearGradientBrush(i==0?Color.FromRgb(61,120,161):Color.FromRgb(67,104,91),Color.FromRgb(20,30,38),90);
+  cards[i].Background=Scene(i);
   if(!String.IsNullOrEmpty(p.Art[i]))try{var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;image.DecodePixelWidth=1000;image.UriSource=new Uri(p.Art[i],UriKind.Absolute);image.EndInit();cards[i].Background=new ImageBrush(image){Stretch=Stretch.UniformToFill};}catch{status.Text="Image unavailable. Choose a local JPG or PNG in Customize.";}
  }verse.Visibility=p.Verse?Visibility.Visible:Visibility.Hidden;}
  [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint mods,uint key);
