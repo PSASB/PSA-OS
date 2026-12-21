@@ -1,0 +1,172 @@
+name: PSA Custom 0.2
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/custom.yml']
+  
+permissions:
+  actions: read
+  contents: read
+jobs:
+  media:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private
+    runs-on: windows-2025
+    outputs:
+      digest: ${{ steps.iso.outputs.digest }}
+      mediaid: ${{ steps.publish.outputs.artifact-id }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile and test customizable selector
+        shell: pwsh
+        run: ./Build.ps1 -Preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PSA-Portable
+          path: |
+            PSA-OS.exe
+            PSA.ps1
+            Selector.png
+          retention-days: 7
+      - name: Install signed Microsoft ADK Deployment Tools
+        shell: pwsh
+        run: |
+          if ((Get-Item $env:RUNNER_TEMP).PSDrive.Free -lt 35GB) {throw 'Insufficient space'}
+          $exe = Join-Path $env:RUNNER_TEMP adksetup.exe
+          curl.exe -fsSL --retry 3 'https://go.microsoft.com/fwlink/?linkid=2289980' -o $exe
+          if ($LASTEXITCODE) {throw 'ADK download failed'}
+          $sig = Get-AuthenticodeSignature $exe
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation,') {throw 'Unexpected publisher'}
+          $p = Start-Process $exe -ArgumentList '/quiet /norestart /ceip off /features OptionId.DeploymentTools' -Wait -PassThru
+          if ($p.ExitCode -notin 0,3010) {throw "ADK exit $($p.ExitCode)"}
+          $check = ./Build.ps1 -Check | ConvertFrom-Json
+          if (!$check.ready) {throw 'Oscdimg unavailable'}
+          'ADK ready' >> $env:GITHUB_STEP_SUMMARY
+      - id: iso
+        name: Download official media and build dual boot ISO
+        shell: pwsh
+        env:
+          SOURCE_URL: ${{ secrets.MS_ISO_URL }}
+        run: |
+          if ($env:SOURCE_URL -notmatch '^https://software.download.prss.microsoft.com/') {throw 'Refresh MS_ISO_URL'}
+          $src = Join-Path $env:RUNNER_TEMP Windows.iso
+          curl.exe -fsS --retry 2 --max-time 1000 $env:SOURCE_URL -o $src
+          if ($LASTEXITCODE) {throw 'Microsoft download failed'}
+          $result = ./Build.ps1 -Source $src | ConvertFrom-Json
+          $iso = $result.Path
+          if (!$iso) {throw 'No output'}
+          $image = Mount-DiskImage -ImagePath $iso -PassThru
+          try {
+            $root = ($image | Get-Volume).DriveLetter + ':\'
+            foreach ($file in 'setup.exe','efi\boot\bootx64.efi','sources\boot.wim','bootmgr') {
+              if (!(Test-Path (Join-Path $root $file))) {throw $file}
+            }
+            $cli = Join-Path $root 'sources\$OEM$\$1\PSA-Core\PSA.ps1'
+            if ((Get-FileHash -LiteralPath $cli).Hash -ne (Get-FileHash PSA.ps1).Hash) {throw 'CLI mismatch'}
+            $expected=(Get-FileHash -LiteralPath PSA-OS.exe).Hash
+            foreach ($rel in 'PSA-Core\PSA-OS.exe','sources\$OEM$\$1\PSA-Core\PSA-OS.exe') {
+              $binary=Join-Path $root $rel
+              if (!(Test-Path -LiteralPath $binary)) {throw 'Missing selector'}
+              $test=Start-Process $binary -ArgumentList '--test' -Wait -PassThru
+              if ($test.ExitCode) {throw 'Embedded selector failed'}
+            }
+            "digest=$($result.Hash)" >> $env:GITHUB_OUTPUT
+          } finally {Dismount-DiskImage -ImagePath $iso | Out-Null}
+          New-Item -Type Directory dist | Out-Null
+          Move-Item -LiteralPath $iso -Destination dist/PSA-test.iso
+          "$($result.Hash)  PSA-test.iso" | Set-Content dist/SHA256.txt -Encoding ascii
+          "ISO SHA256 $($result.Hash)" >> $env:GITHUB_STEP_SUMMARY
+      - id: publish
+        uses: actions/upload-artifact@v4
+        with:
+          name: PSA-Custom-0.2
+          path: dist/
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+  boot:
+    needs: media
+    if: github.event.repository.private && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 42
+    steps:
+      - name: Prepare disposable emulator
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios ovmf acl tesseract-ocr libarchive-tools imagemagick
+          mkdir evidence
+          df -h .
+      - name: Stream private ISO and verify original digest
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          curl -fSL -H "Authorization: Bearer $TOKEN" https://api.github.com/repos/PSASB/PSA-OS/actions/artifacts/${{ needs.media.outputs.mediaid }}/zip | bsdtar -xOf - PSA-test.iso > test.iso 2> unzip.log || {
+            cat unzip.log
+            grep -Fq 'ZIP compressed data is wrong size' unzip.log || exit 1
+          }
+          echo '${{ needs.media.outputs.digest }}  test.iso' | sha256sum -c -
+      - name: Boot read-only DVD without network or target disk
+        timeout-minutes: 15
+        run: |
+          set -eo pipefail
+          for mode in BIOS UEFI; do
+            accel=(-accel tcg -cpu max)
+            if test -e /dev/kvm && sudo setfacl -m u:$(id -un):rw /dev/kvm && test -w /dev/kvm; then
+              accel=(-accel kvm -cpu host)
+            fi
+            firmware=()
+            if [ "$mode" = UEFI ]; then
+              cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+              firmware=(-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd)
+            fi
+            echo "Testing $mode with ${accel[*]}"
+            qemu-system-x86_64 "${accel[@]}" "${firmware[@]}" -m 4096 -smp 2 -boot order=d -cdrom test.iso -nic none -display none -vga std -no-reboot -monitor unix:monitor,server=on,wait=off &
+            pid=$!
+            sleep 1
+            if ! kill -0 $pid 2>/dev/null; then
+              rm -f monitor
+              qemu-system-x86_64 -accel tcg -cpu max "${firmware[@]}" -m 4096 -smp 2 -boot order=d -cdrom test.iso -nic none -display none -vga std -no-reboot -monitor unix:monitor,server=on,wait=off &
+              pid=$!
+            fi
+            python3 - "$mode" <<'PY'
+          import socket,time,sys,subprocess,re,pathlib
+          mode=sys.argv[1]
+          time.sleep(2)
+          s=socket.socket(socket.AF_UNIX)
+          s.connect('monitor')
+          def send(cmd):
+              s.sendall((cmd+'\n').encode())
+          for _ in range(24):
+              send('sendkey spc')
+              time.sleep(.5)
+          end=time.time()+320
+          while time.time()<end:
+              stem='evidence/'+mode+'-'+str(int(time.time()))
+              send('screendump '+stem+'.ppm')
+              time.sleep(2)
+              if not pathlib.Path(stem+'.ppm').exists(): continue
+              subprocess.run(['convert',stem+'.ppm',stem+'.png'],check=True)
+              pathlib.Path(stem+'.ppm').unlink()
+              text=subprocess.check_output(['tesseract',stem+'.png','stdout','--psm','6'],text=True)
+              print(mode, text[:600],flush=True)
+              pathlib.Path(stem+'.txt').write_text(text)
+              if re.search('language to install|select language|time and currency|install now|select your language',text,re.I):
+                  pathlib.Path('evidence/'+mode+'.pass').write_text(text)
+                  break
+              time.sleep(12)
+          send('quit')
+          PY
+            wait $pid || true
+            rm -f monitor
+            if test -f evidence/$mode.pass; then echo "$mode reached Windows Setup"; else echo "$mode inconclusive"; fi >> "$GITHUB_STEP_SUMMARY"
+          done
+          test -f evidence/UEFI.pass && test -f evidence/BIOS.pass || exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boot-screens
+          path: evidence/
+          retention-days: 7
