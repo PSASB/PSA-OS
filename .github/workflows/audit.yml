@@ -1,0 +1,32 @@
+name: Shell package audit
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/audit.yml']
+permissions: {}
+jobs:
+  packages:
+    runs-on: windows-2025
+    steps:
+      - shell: pwsh
+        run: |
+          foreach($tag in 'angelvc25/WPS5/releases/tags/v1.1.7','renzyxreal/WacOS/releases/tags/build-69') {
+            try {
+              $r=Invoke-RestMethod "https://api.github.com/repos/$tag"
+              foreach($a in $r.assets){
+                "$($a.name) $($a.size) $($a.digest)" >> $env:GITHUB_STEP_SUMMARY
+                if($a.name -eq 'WacOS-build-69.zip'){
+                  curl.exe -fsSL $a.browser_download_url -o shell.zip
+                  if((Get-FileHash shell.zip).Hash -ne $a.digest.Split(':')[1]){throw 'Hash mismatch'}
+                  tar -tf shell.zip | Select-Object -First 25 | ForEach-Object {"FILE $_" >> $env:GITHUB_STEP_SUMMARY}
+                }
+              }
+            }catch{"CHECK $tag $_" >> $env:GITHUB_STEP_SUMMARY}
+          }
+  capacity:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          df -h / /mnt >> $GITHUB_STEP_SUMMARY
+          du -sh /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache /usr/local/share/boost /usr/lib/jvm /usr/share/swift 2>/dev/null >> $GITHUB_STEP_SUMMARY || true
+          free -h >> $GITHUB_STEP_SUMMARY
