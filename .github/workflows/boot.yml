@@ -33,12 +33,11 @@ jobs:
         timeout-minutes: 15
         run: |
           set -eo pipefail
-          accel=(-accel tcg -cpu max)
-          if test -e /dev/kvm; then
-            sudo setfacl -m u:$(id -un):rw /dev/kvm || sudo chown $(id -u) /dev/kvm
-            accel=(-accel kvm -cpu host)
-          fi
-          for mode in UEFI BIOS; do
+          for mode in BIOS UEFI; do
+            accel=(-accel tcg -cpu max)
+            if test -e /dev/kvm && sudo setfacl -m u:$(id -un):rw /dev/kvm && test -w /dev/kvm; then
+              accel=(-accel kvm -cpu host)
+            fi
             firmware=()
             if [ "$mode" = UEFI ]; then
               cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
@@ -47,6 +46,12 @@ jobs:
             echo "Testing $mode with ${accel[*]}"
             qemu-system-x86_64 "${accel[@]}" "${firmware[@]}" -m 4096 -smp 2 -boot order=d -cdrom test.iso -nic none -display none -vga std -no-reboot -monitor unix:monitor,server=on,wait=off &
             pid=$!
+            sleep 1
+            if ! kill -0 $pid 2>/dev/null; then
+              rm -f monitor
+              qemu-system-x86_64 -accel tcg -cpu max "${firmware[@]}" -m 4096 -smp 2 -boot order=d -cdrom test.iso -nic none -display none -vga std -no-reboot -monitor unix:monitor,server=on,wait=off &
+              pid=$!
+            fi
             python3 - "$mode" <<'PY'
           import socket,time,sys,subprocess,re,pathlib
           mode=sys.argv[1]
