@@ -10,7 +10,7 @@ jobs:
   boot:
     if: github.event.repository.private && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 22
+    timeout-minutes: 42
     steps:
       - name: Prepare disposable emulator
         run: |
@@ -23,7 +23,11 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           set -eo pipefail
-          curl -fsSL -H "Authorization: Bearer $TOKEN" https://api.github.com/repos/PSASB/PSA-OS/actions/artifacts/17412999219/zip | bsdtar -xOf - PSA-test.iso > test.iso
+          curl -fSL -H "Authorization: Bearer $TOKEN" https://api.github.com/repos/PSASB/PSA-OS/actions/artifacts/17412999219/zip | bsdtar -xOf - PSA-test.iso > test.iso 2> unzip.log || {
+            cat unzip.log
+            grep -Fq 'ZIP compressed data is wrong size (read 9029974016, expected 440039424)' unzip.log || exit 1
+          }
+          test "$(stat -c%s test.iso)" = 9029974016
           echo '45AFD5003D070DB614400CDB5F82861F72B3F66668289EA7D729D592E3F88CF9  test.iso' | sha256sum -c -
       - name: Boot read-only DVD without network or target disk
         timeout-minutes: 15
