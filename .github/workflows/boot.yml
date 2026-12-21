@@ -1,0 +1,84 @@
+name: PSA VM boot test
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/boot.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  boot:
+    if: github.event.repository.private && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - name: Prepare disposable emulator
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios ovmf acl tesseract-ocr libarchive-tools imagemagick
+          mkdir evidence
+          df -h .
+      - name: Stream private ISO and verify original digest
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          curl -fsSL -H "Authorization: Bearer $TOKEN" https://api.github.com/repos/PSASB/PSA-OS/actions/artifacts/17412999219/zip | bsdtar -xOf - PSA-test.iso > test.iso
+          echo '45AFD5003D070DB614400CDB5F82861F72B3F66668289EA7D729D592E3F88CF9  test.iso' | sha256sum -c -
+      - name: Boot read-only DVD without network or target disk
+        timeout-minutes: 15
+        run: |
+          set -eo pipefail
+          accel=(-accel tcg -cpu max)
+          if test -e /dev/kvm; then
+            sudo setfacl -m u:$(id -un):rw /dev/kvm || sudo chown $(id -u) /dev/kvm
+            accel=(-accel kvm -cpu host)
+          fi
+          for mode in UEFI BIOS; do
+            firmware=()
+            if [ "$mode" = UEFI ]; then
+              cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+              firmware=(-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd)
+            fi
+            echo "Testing $mode with ${accel[*]}"
+            qemu-system-x86_64 "${accel[@]}" "${firmware[@]}" -m 4096 -smp 2 -boot order=d -cdrom test.iso -nic none -display none -vga std -no-reboot -monitor unix:monitor,server=on,wait=off &
+            pid=$!
+            python3 - "$mode" <<'PY'
+          import socket,time,sys,subprocess,re,pathlib
+          mode=sys.argv[1]
+          time.sleep(2)
+          s=socket.socket(socket.AF_UNIX)
+          s.connect('monitor')
+          def send(cmd):
+              s.sendall((cmd+'\n').encode())
+          for _ in range(24):
+              send('sendkey spc')
+              time.sleep(.5)
+          end=time.time()+320
+          while time.time()<end:
+              stem='evidence/'+mode+'-'+str(int(time.time()))
+              send('screendump '+stem+'.ppm')
+              time.sleep(2)
+              if not pathlib.Path(stem+'.ppm').exists(): continue
+              subprocess.run(['convert',stem+'.ppm',stem+'.png'],check=True)
+              pathlib.Path(stem+'.ppm').unlink()
+              text=subprocess.check_output(['tesseract',stem+'.png','stdout','--psm','6'],text=True)
+              print(mode, text[:600],flush=True)
+              pathlib.Path(stem+'.txt').write_text(text)
+              if re.search('language to install|select language|time and currency|install now|select your language',text,re.I):
+                  pathlib.Path('evidence/'+mode+'.pass').write_text(text)
+                  break
+              time.sleep(12)
+          send('quit')
+          PY
+            wait $pid || true
+            rm -f monitor
+            if test -f evidence/$mode.pass; then echo "$mode reached Windows Setup"; else echo "$mode inconclusive"; fi >> "$GITHUB_STEP_SUMMARY"
+          done
+          test -f evidence/UEFI.pass && test -f evidence/BIOS.pass || exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boot-screens
+          path: evidence/
+          retention-days: 7
