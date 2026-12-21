@@ -88,7 +88,17 @@ public class Selector : Window {
  [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h,int cmd);
  IntPtr hwnd;int running=-1,ticks;bool waiting,hot,pendingGame,workKey,gameKey;
  Process FindApp(int n){string f=p.Apps[n];if(String.IsNullOrEmpty(f)||!f.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))return null;
- foreach(var proc in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(f)))try{if(proc.SessionId==Process.GetCurrentProcess().SessionId && String.Equals(proc.MainModule.FileName,f,StringComparison.OrdinalIgnoreCase))return proc;}catch{}return null;}
+ Process fallback=null;
+ foreach(var proc in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(f))){
+  try{
+   if(proc.SessionId==Process.GetCurrentProcess().SessionId && String.Equals(proc.MainModule.FileName,f,StringComparison.OrdinalIgnoreCase)){
+    if(proc.MainWindowHandle!=IntPtr.Zero){if(fallback!=null)fallback.Dispose();return proc;}
+    if(fallback==null){fallback=proc;continue;}
+   }
+  }catch{}
+  proc.Dispose();
+ }
+ return fallback;}
  void ReturnHome(string reason){running=-1;pendingGame=false;waiting=false;Show();WindowState=p.Full?WindowState.Maximized:WindowState.Normal;Activate();SetForegroundWindow(hwnd);status.Text=reason;}
  void CheckShell(){if(running<0||++ticks%10!=0)return;var proc=FindApp(running);
  if(proc==null && waiting && pendingGame){ReturnHome("Starting Gaming");FocusMode(1);Launch();return;}
