@@ -45,11 +45,12 @@ public class Selector : Window {
    arrows[i]=new Border{Width=47,Height=47,CornerRadius=new CornerRadius(24),BorderBrush=Brush("#88FFFFFF"),BorderThickness=new Thickness(1),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,30,32),Child=new TextBlock{Text="↗",FontFamily=new FontFamily("Segoe UI Symbol"),FontSize=24,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
    g.Children.Add(arrows[i]);
    cards[i]=Put(new Border{Width=442,Height=550,CornerRadius=new CornerRadius(25),BorderThickness=new Thickness(2),Padding=new Thickness(4),Child=new Border{CornerRadius=new CornerRadius(21),Child=g},Cursor=Cursors.Hand,RenderTransformOrigin=new Point(.5,.5),RenderTransform=new ScaleTransform(1,1)},219+466*i,109);
-   cards[i].MouseEnter+=delegate{FocusMode(n);};cards[i].MouseLeftButtonUp+=delegate{FocusMode(n);Launch();};
+   cards[i].MouseLeftButtonUp+=delegate{FocusMode(n);Launch();};
   }
   verse=Label("பாதம் முதல் வானம் வரை எந்தன் களம்\nபார்வை படும் தூரம் ஆளப் போகும் நிலம்\nசேனை தேவையில்லை நானே எந்தன் பலம்",230,163,15);verse.FontFamily=new FontFamily("Nirmala UI");verse.Width=420;verse.TextAlignment=TextAlignment.Center;verse.IsHitTestVisible=false;verse.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=6,ShadowDepth=1};
   var hints=Label("←  →   Select         Enter   Open         C   Customize         F   Full screen         Ctrl+Alt+Home   Return         Esc   Windows",0,706,15);hints.Width=1366;hints.TextAlignment=TextAlignment.Center;hints.Foreground=Brush("#BEC7DA");
   Refresh();FocusMode(p.First);if(p.Full&&!test)Fullscreen();
+  ContentRendered+=delegate{Activate();Keyboard.Focus(this);};
   PreviewKeyDown+=delegate(object o,KeyEventArgs e){if(editing||e.IsRepeat)return;switch(e.Key){case Key.A:case Key.Left:FocusMode(0);break;case Key.D:case Key.Right:FocusMode(1);break;case Key.Tab:FocusMode(1-active);break;case Key.Space:case Key.Enter:Launch();break;case Key.C:Edit();break;case Key.F:case Key.F11:Fullscreen();break;case Key.Escape:case Key.Back:Close();break;default:return;}e.Handled=true;};
   timer.Interval=TimeSpan.FromMilliseconds(80);timer.Tick+=delegate{CheckShell();clock.Text=DateTime.Now.ToString("ddd, dd MMM        hh:mm tt");if(IsActive&&!editing)Controller();};if(!test){Session();timer.Start();}Closed+=delegate{timer.Stop();};
  }
@@ -85,11 +86,12 @@ public class Selector : Window {
  [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);
  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
  [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h,int cmd);
- IntPtr hwnd;int running=-1,ticks;bool waiting,hot;
+ IntPtr hwnd;int running=-1,ticks;bool waiting,hot,pendingGame;
  Process FindApp(int n){string f=p.Apps[n];if(String.IsNullOrEmpty(f)||!f.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))return null;
  foreach(var proc in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(f)))try{if(proc.SessionId==Process.GetCurrentProcess().SessionId && String.Equals(proc.MainModule.FileName,f,StringComparison.OrdinalIgnoreCase))return proc;}catch{}return null;}
- void ReturnHome(string reason){running=-1;waiting=false;Show();WindowState=p.Full?WindowState.Maximized:WindowState.Normal;Activate();SetForegroundWindow(hwnd);status.Text=reason;}
+ void ReturnHome(string reason){running=-1;pendingGame=false;waiting=false;Show();WindowState=p.Full?WindowState.Maximized:WindowState.Normal;Activate();SetForegroundWindow(hwnd);status.Text=reason;}
  void CheckShell(){if(running<0||++ticks%10!=0)return;var proc=FindApp(running);
+ if(proc==null && waiting && pendingGame){ReturnHome("Starting Gaming");FocusMode(1);Launch();return;}
  if(proc==null && (waiting||ticks>=60))ReturnHome("Back in PSA OS");
  else if(waiting&&ticks>200)ReturnHome("Workstation still active. Exit WacOS before entering Gaming.");}
  void SwitchBack(){if(editing||waiting)return;
@@ -102,7 +104,8 @@ public class Selector : Window {
  void Launch(){try{string app=p.Apps[active];if(String.IsNullOrEmpty(app)||!File.Exists(app)){status.Text="Choose the installed "+(active==0?"WacOS":"WPS5")+" launcher in Customize. Windows stays available.";return;}
  if(!Array.Exists(new[]{".exe",".lnk"},x=>String.Equals(Path.GetExtension(app),x,StringComparison.OrdinalIgnoreCase)))throw new Exception("Select an executable or shortcut.");
  if(waiting)return;
- if(active==1 && FindApp(0)!=null){status.Text="Exit Workstation with Ctrl+Alt+Home before entering Gaming.";running=0;return;}
+ if(active==1 && FindApp(0)!=null){if(!String.Equals(Path.GetFileName(p.Apps[0]),"WacOSShell.exe",StringComparison.OrdinalIgnoreCase)){status.Text="Exit Workstation first.";return;}
+ status.Text="Closing Workstation before starting Gaming";pendingGame=true;running=0;SwitchBack();return;}
  var existing=FindApp(active);
  if(existing!=null&&existing.MainWindowHandle!=IntPtr.Zero){ShowWindowAsync(existing.MainWindowHandle,9);SetForegroundWindow(existing.MainWindowHandle);}
  else if(existing==null)Process.Start(new ProcessStartInfo(app){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(app)});

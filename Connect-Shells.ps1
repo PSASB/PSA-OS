@@ -40,17 +40,19 @@ try{
   Report 'RESTART AUTOLOGIN'
   $ui=WindowTest $selector 'PSA' $false
   $keys=New-Object -ComObject WScript.Shell
-  function Key($k){if(!$keys.AppActivate($ui.Id)){throw 'Cannot focus selector'};Start-Sleep -Milliseconds 700;$keys.SendKeys($k)}
   [xml]$settings=Get-Content (Join-Path $base 'settings.xml') -Raw -Encoding UTF8
   $paths=$settings.SelectNodes('/Preferences/Apps/string')
-  Key '{RIGHT}';Key '{ENTER}'
+  if(Get-Process WacOSShell -ErrorAction SilentlyContinue){Report 'WORKSTATION ALREADY ACTIVE'}
+  if(!$keys.AppActivate($ui.Id)){throw 'Cannot activate PSA'}
+  Start-Sleep 2
+  Report 'INPUT GAME'
   $g=WindowTest $paths[1].InnerText 'WPS5' $false
-  if(!$g.CloseMainWindow()){throw 'Gaming exit unavailable'}
-  Start-Sleep 7
-  $keys.SendKeys('^%{HOME}');Start-Sleep 3
-  Key '{LEFT}';Key '{ENTER}'
+  Report 'INPUT HOME GAME'
+  Start-Sleep 12
+  if(!$keys.AppActivate($ui.Id)){throw 'Cannot activate PSA after Gaming'}
+  Report 'INPUT WORK'
   $w=WindowTest $paths[0].InnerText 'WacOS' $false
-  $keys.SendKeys('^%{HOME}');Start-Sleep 12
+  Report 'INPUT HOME WORK';Start-Sleep 25
   if(Get-Process WacOSShell -ErrorAction SilentlyContinue){throw 'WacOS still running'}
   if(!(Get-Process explorer -ErrorAction SilentlyContinue)){throw 'Explorer missing'}
   if(!$keys.AppActivate($ui.Id)){throw 'Selector did not return'}
