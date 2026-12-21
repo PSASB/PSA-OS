@@ -6,6 +6,14 @@ A private Windows 11 Pro customization project for one Ryzen 5 3600 and GeForce 
 
 ![Twilight selector in the installed Windows VM](docs/VM-Selector.png)
 
+## Try it without a USB
+
+[Twilight Desktop · 5.37 MB ZIP](https://github.com/PSASB/PSA-OS/releases/tag/untagged-d633ee0f3abcac869c8a) · [Build and checksums](docs/STATUS.md)
+
+Extract **Twilight-Desktop.zip** into a permanent folder on an existing Windows installation. View **Selector.png** first. Open **PSA-OS.exe** to try the interactive selector. No Windows reinstall is needed. The ZIP does not include WacOS or WPS5.
+
+Optional shell setup changes the user profile. Review the scripts and make a backup first. In a fresh test account, run `./Connect-Shells.ps1 -ExplorerDesktop` from PowerShell in the extracted folder if permitted by your local execution policy. Keep the folder in place for shortcuts. Setup downloads additional files.
+
 ## What works
 
 The [December 21 VM run](https://github.com/PSASB/PSA-OS/actions/runs/50862940197) exercised installation, a planned restart, both launches, return to Home, reopening Gaming and direct switches both ways. It used 0.4 with a first-login patch. Check the [status record](docs/STATUS.md) for separate evidence for rebuilt media.
