@@ -1,0 +1,108 @@
+name: PSA 0.3 isolated full install
+on:
+  workflow_dispatch:
+    inputs:
+      license:
+        description: Windows 11 Pro VM rights and Microsoft terms accepted for this test
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  install:
+    if: inputs.license && github.event.repository.private && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Prepare ephemeral KVM host
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          mkdir evidence kit tpm
+          sudo rm -rf -- /usr/local/lib/android /usr/local/.ghcup /usr/share/dotnet /usr/share/swift /usr/lib/jvm /opt/hostedtoolcache
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf swtpm acl libarchive-tools mtools dosfstools imagemagick tesseract-ocr
+          sudo setfacl -m u:$(id -un):rw /dev/kvm
+          df -h .
+          test $(df -BG --output=avail . | tail -1 | tr -dc '0-9') -ge 37
+      - name: Prepare verified official shell packages for this VM only
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/renzyxreal/WacOS/releases/download/build-69/WacOS-build-69.zip -o kit/w.zip
+          curl -fsSL --retry 3 https://github.com/angelvc25/WPS5/releases/download/v1.1.7/WPS5.portable.v1.1.7.zip -o kit/g.zip
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/the-anonymous-vigilante/WacOS_2.0/build-69/instalador/instalar.ps1 -o kit/instalar.ps1
+          echo '48bdadbdc24d1bf25799654bcfaf3e4006227f208fcc23f8fd711179460200a5  kit/w.zip' | sha256sum -c -
+          echo '33bf7efcb647478eedeae9341cd463b51be24ffc2612ed3a09d41a6a5f25f2d2  kit/g.zip' | sha256sum -c -
+          echo '46be95a0c5c752697681a5cc681bbb9e7398b936f397562e23939637e5e3402a  kit/instalar.ps1' | sha256sum -c -
+          cp Connect-Shells.ps1 kit/
+          python3 - <<'PY'
+          from pathlib import Path
+          import secrets,xml.etree.ElementTree as ET
+          data=Path('lab/answer.xml.template').read_text().replace('__ACCEPT__','true').replace('__TEMP__','Vs9!'+secrets.token_hex(16)).replace('powershell.exe -NoProfile','powershell.exe -ExecutionPolicy RemoteSigned -NoProfile')
+          ET.fromstring(data)
+          Path('kit/Autounattend.xml').write_text(data)
+          PY
+          truncate -s 1100M kit.img
+          mkfs.vfat -F32 -n PSALABKIT kit.img
+          mcopy -i kit.img kit/* ::/
+          rm -f kit/w.zip kit/g.zip kit/Autounattend.xml
+      - name: Check original PSA ISO
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          curl -fsSL -H "Authorization: Bearer $TOKEN" https://api.github.com/repos/PSASB/PSA-OS/actions/artifacts/17416158294/zip | bsdtar -xOf - PSA-test.iso > test.iso 2> unpack.log || grep -Fq 'ZIP compressed data is wrong size' unpack.log
+          echo '2C49F2AC8CCFD238CE23D50A0A0BD6D43CFE3B0461BB1206D7C367C3197B9087  test.iso' | sha256sum -c -
+          df -h .
+      - name: Windows 11 Pro install and interactive guest smoke test
+        timeout-minutes: 65
+        run: |
+          set -euo pipefail
+          qemu-img create -f qcow2 lab.qcow2 80G
+          cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd vars.fd
+          swtpm socket --tpmstate dir=tpm --ctrl type=unixio,path=tpm/socket --tpm2 --daemon
+          qemu-system-x86_64 -machine q35,accel=kvm,smm=on -cpu host -smp 2 -m 4608 -nic none -display none -vga std -smbios type=1,manufacturer=PSALab,product=PSATest -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd -drive if=pflash,format=raw,file=vars.fd -global driver=cfi.pflash01,property=secure,value=on -chardev socket,id=chrtpm,path=tpm/socket -tpmdev emulator,id=tpm0,chardev=chrtpm -device tpm-tis,tpmdev=tpm0 -drive file=lab.qcow2,if=ide,index=0,format=qcow2,discard=unmap -drive file=test.iso,index=2,media=cdrom,readonly=on,format=raw -device qemu-xhci -drive file=kit.img,if=none,id=kit,format=raw,readonly=on -device usb-storage,drive=kit,removable=on -boot order=c,once=d,menu=off -serial file:guest.log -monitor unix:monitor,server=on,wait=off &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          python3 -u - <<'PY'
+          import time,socket,pathlib,subprocess,shutil,threading,sys
+          from pathlib import Path
+          time.sleep(2)
+          s=socket.socket(socket.AF_UNIX);s.connect('monitor')
+          def drain():
+              while s.recv(65536): pass
+          threading.Thread(target=drain,daemon=True).start()
+          def cmd(c): s.sendall((c+'\n').encode())
+          for i in range(26):
+              cmd('sendkey spc');time.sleep(.5)
+          seen='';end=time.time()+3600;last=0;i=0
+          while time.time()<end:
+              msg=Path('guest.log').read_text(errors='ignore') if Path('guest.log').exists() else ''
+              if msg!=seen or time.time()-last>55:
+                  last=time.time();i+=1
+                  print('Frame',i,'free GiB',shutil.disk_usage('.').free//2**30, msg[-500:])
+                  if shutil.disk_usage('.').free<1500*2**20: sys.exit('Low disk')
+                  cmd('screendump screen.ppm');time.sleep(1)
+                  if Path('screen.ppm').exists():
+                      target='evidence/frame%03d.png'%i
+                      subprocess.run(['convert','screen.ppm',target],check=True)
+                      text=subprocess.run(['tesseract',target,'stdout','--psm','6'],capture_output=True,text=True).stdout
+                      print(text[:400]);Path('evidence/latest.txt').write_text(text)
+                  seen=msg
+                  Path('evidence/status.txt').write_text(msg[-1200:])
+                  if 'PSA FAIL' in msg:sys.exit('Guest test failure')
+                  if all(x in msg for x in ['PSA DESKTOP','DIGESTS OK','WPS5 READY','WACOS FULL','BOUND BOTH','WINDOW PSA','WINDOW WPS5','WINDOW WacOS','PSA TEST COMPLETE']):
+                      cmd('quit');sys.exit(0)
+              time.sleep(3)
+          sys.exit('Guest installation timed out')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: private-install-evidence
+          path: evidence/
+          retention-days: 3
