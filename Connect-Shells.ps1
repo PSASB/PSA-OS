@@ -93,6 +93,13 @@ try{
  $shell=Join-Path $wa 'bin\WacOSShell.exe'
  if((Get-Content "$wa\modo.txt" -Encoding UTF8 -First 1) -ne 'completo'){throw 'Full mode missing'}
  foreach($n in 'WacOSShell','WacOSFinder','WacOSSettings'){if(!(Test-Path "$wa\bin\$n.exe")){throw "Missing $n"}}
+ if($VMTest){
+  $prefs=Join-Path $env:APPDATA 'Shell\ajustes.txt'
+  $values=@(Get-Content -LiteralPath $prefs -Encoding UTF8 | Where-Object {$_ -notmatch '^\s*explorer\s*='})
+  Set-Content -LiteralPath $prefs -Encoding UTF8 -Value (@('explorer=1')+$values)
+  Report 'EXPLORER DESKTOP COMPATIBILITY'
+  Set-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl' -Name AutoReboot -Value 0
+ }
  Report 'WACOS FULL'
  $file=Join-Path $base 'settings.xml'
  if(Test-Path $file){[xml]$doc=Get-Content $file -Raw -Encoding UTF8;Copy-Item $file ($file+'.'+[guid]::NewGuid()+'.bak')}
