@@ -7,8 +7,8 @@ Last checked 21 December 2026 UTC. Follow the linked runs for newer results.
 | Original Twilight 0.4 | [Backup](RECOVERY.md) | Preserved in five verified parts and a checksum file |
 | Selector and shell lifecycle | [Guest run 50862940197](https://github.com/PSASB/PSA-OS/actions/runs/50862940197) · [Tested source](https://github.com/PSASB/PSA-OS/commit/2afc6f355646c2cb31d8e19e6a06f5aa9c4857b9) | Passed complete switch sequence with first-sign-in patch |
 | Integration | [Main source](https://github.com/PSASB/PSA-OS/commit/5ee635b3710e5128cdc7348b6f0a539f703e7123) | Same selector, optional Explorer compatibility |
-| Standard remaster | [Run 50902152947](https://github.com/PSASB/PSA-OS/actions/runs/50902152947) | [Stored and verified](https://github.com/PSASB/PSA-OS/releases/tag/untagged-08a8b1edd7b7e99f71c7) · [Direct VM run](https://github.com/PSASB/PSA-OS/actions/runs/50910091516) |
-| Compressed Pro candidate | [Run 50908952047](https://github.com/PSASB/PSA-OS/actions/runs/50905521921) | Priority build. Draft 491896669. Direct ISO installation pending |
+| Standard remaster | [Run 50902152947](https://github.com/PSASB/PSA-OS/actions/runs/50902152947) | [Stored and verified](https://github.com/PSASB/PSA-OS/releases/tag/untagged-08a8b1edd7b7e99f71c7) · Passed [direct VM run](https://github.com/PSASB/PSA-OS/actions/runs/50910091516) |
+| Compressed Pro candidate | [Run 50908952047](https://github.com/PSASB/PSA-OS/actions/runs/50905521921) | Compression underway. Draft 491896669. Direct ISO installation pending |
 
 ## Verified packages
 
