@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Packages,[switch]$VMTest)
+param([string]$Packages,[switch]$VMTest,[switch]$VerifyRestart)
 $ErrorActionPreference='Stop'
 $base=Join-Path $env:LOCALAPPDATA 'PSA-OS'
 $wa=Join-Path $env:LOCALAPPDATA 'Programs\WacOS'
@@ -18,8 +18,8 @@ function ExpandPackage($path,$dest){
  & tar.exe -xf $path -C $dest
  if($LASTEXITCODE){throw "Could not unpack $path"}
 }
-function WindowTest($exe,$name){
- $p=Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+function WindowTest($exe,$name,[bool]$launch=$true){
+ if($launch){$p=Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru}
  for($i=0;$i -lt 60;$i++){
   Start-Sleep 2
   $proc=Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq $exe -and $_.MainWindowHandle -ne 0 -and $_.Responding} | Select-Object -First 1
@@ -36,6 +36,27 @@ if($VMTest){
  if((Read-Host 'Type INSTALL to proceed') -cne 'INSTALL'){return}
 }
 try{
+ if($VMTest -and $VerifyRestart){
+  Report 'RESTART AUTOLOGIN'
+  $ui=WindowTest $selector 'PSA' $false
+  $keys=New-Object -ComObject WScript.Shell
+  function Key($k){if(!$keys.AppActivate($ui.Id)){throw 'Cannot focus selector'};Start-Sleep -Milliseconds 700;$keys.SendKeys($k)}
+  [xml]$settings=Get-Content (Join-Path $base 'settings.xml') -Raw -Encoding UTF8
+  $paths=$settings.SelectNodes('/Preferences/Apps/string')
+  Key '{RIGHT}';Key '{ENTER}'
+  $g=WindowTest $paths[1].InnerText 'WPS5' $false
+  if(!$g.CloseMainWindow()){throw 'Gaming exit unavailable'}
+  Start-Sleep 7
+  $keys.SendKeys('^%{HOME}');Start-Sleep 3
+  Key '{LEFT}';Key '{ENTER}'
+  $w=WindowTest $paths[0].InnerText 'WacOS' $false
+  $keys.SendKeys('^%{HOME}');Start-Sleep 12
+  if(Get-Process WacOSShell -ErrorAction SilentlyContinue){throw 'WacOS still running'}
+  if(!(Get-Process explorer -ErrorAction SilentlyContinue)){throw 'Explorer missing'}
+  if(!$keys.AppActivate($ui.Id)){throw 'Selector did not return'}
+  Report 'RETURN VERIFIED';Start-Sleep 5
+  Report 'PSA TEST COMPLETE';return
+ }
  Report 'PSA DESKTOP'
  if(!(Test-Path $selector)){throw 'Missing OEM selector'}
  if(!(Test-Path (Join-Path $PSScriptRoot 'PSA.ps1'))){throw 'Missing headless CLI'}
@@ -63,19 +84,24 @@ try{
  Report 'WACOS FULL'
  $file=Join-Path $base 'settings.xml'
  if(Test-Path $file){[xml]$doc=Get-Content $file -Raw -Encoding UTF8;Copy-Item $file ($file+'.'+[guid]::NewGuid()+'.bak')}
- else{[xml]$doc='<Preferences><Apps><string/><string/></Apps><Art><string/><string/></Art><Verse>true</Verse><Full>false</Full><First>0</First></Preferences>'}
+ else{[xml]$doc='<Preferences><Apps><string/><string/></Apps><Art><string/><string/></Art><Verse>true</Verse><Full>true</Full><First>0</First></Preferences>'}
  $nodes=$doc.SelectNodes('/Preferences/Apps/string')
  if($nodes.Count -ne 2){throw 'Unexpected settings format'}
  $nodes[0].InnerText=$shell;$nodes[1].InnerText=$wps;$doc.Save($file)
  $lnk=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'PSA OS.lnk'))
  $lnk.TargetPath=$selector;$lnk.WorkingDirectory=$PSScriptRoot;$lnk.Save()
  Report 'BOUND BOTH'
+ $startup=[Environment]::GetFolderPath('Startup')
+ $entry=Join-Path $startup 'PSA OS.lnk'
+ if($VMTest -or (Read-Host 'Open PSA OS full screen at Windows sign-in? Type YES') -ceq 'YES'){
+  Copy-Item $lnk.FullName $entry -Force
+ }
  if($VMTest){
-  $ui=WindowTest $selector 'PSA'
-  $g=WindowTest $wps 'WPS5'
-  if(!$g.CloseMainWindow()){throw 'WPS5 refused close'}
-  Start-Sleep 5
-  $w=WindowTest $shell 'WacOS'
-  Report 'PSA TEST COMPLETE'
+  $one=Join-Path $startup 'PSA lab verification.lnk'
+  $test=(New-Object -ComObject WScript.Shell).CreateShortcut($one)
+  $test.TargetPath="$PSHOME\powershell.exe"
+  $test.Arguments='-NoProfile -ExecutionPolicy RemoteSigned -File "'+$PSCommandPath+'" -VMTest -VerifyRestart'
+  $test.WindowStyle=7;$test.Save()
+  Report 'REBOOT REQUESTED';$serial.Close();shutdown.exe /r /t 5
  }
 }catch{Report ('PSA FAIL '+$_.Exception.Message+' line '+$_.InvocationInfo.ScriptLineNumber);throw}finally{if($VMTest){$serial.Close()}}
