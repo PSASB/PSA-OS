@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Packages,[switch]$VMTest,[switch]$VerifyRestart)
+param([string]$Packages,[switch]$VMTest,[switch]$VerifyRestart,[switch]$ExplorerDesktop)
 $ErrorActionPreference='Stop'
 $base=Join-Path $env:LOCALAPPDATA 'PSA-OS'
 $wa=Join-Path $env:LOCALAPPDATA 'Programs\WacOS'
@@ -122,7 +122,7 @@ try{
  $shell=Join-Path $wa 'bin\WacOSShell.exe'
  if((Get-Content "$wa\modo.txt" -Encoding UTF8 -First 1) -ne 'completo'){throw 'Full mode missing'}
  foreach($n in 'WacOSShell','WacOSFinder','WacOSSettings'){if(!(Test-Path "$wa\bin\$n.exe")){throw "Missing $n"}}
- if($VMTest){
+ if($VMTest -or $ExplorerDesktop){
   $prefs=Join-Path $env:APPDATA 'Shell\ajustes.txt'
   $values=@(Get-Content -LiteralPath $prefs -Encoding UTF8 | Where-Object {$_ -notmatch '^\s*explorer\s*='})
   Set-Content -LiteralPath $prefs -Encoding UTF8 -Value (@('explorer=1')+$values)
