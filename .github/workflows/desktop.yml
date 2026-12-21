@@ -1,0 +1,33 @@
+name: Twilight Desktop for existing Windows
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  desktop:
+    if: github.event.repository.private && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Compile and validate the portable preview
+        run: |
+          ./Build.ps1 -Preview
+          ./Performance.ps1 -Mode Test
+          $files='PSA-OS.exe','Selector.png','Connect-Shells.ps1','PSA.ps1','Performance.ps1','README.md'
+          Compress-Archive -Path $files -DestinationPath Twilight-Desktop.zip
+          Expand-Archive Twilight-Desktop.zip -DestinationPath smoke
+          foreach($file in $files){
+            if((Get-FileHash $file).Hash -ne (Get-FileHash "smoke/$file").Hash){throw $file}
+          }
+      - name: Verify private desktop package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $r=gh api repos/PSASB/PSA-OS/releases/491931156 | ConvertFrom-Json
+          if(!$r.draft -or $r.tag_name -ne 'twilight-0.4.1-desktop'){throw 'Unexpected destination'}
+          $sha=(Get-FileHash Twilight-Desktop.zip).Hash.ToLower()
+          $url=$r.upload_url.Split('{')[0]+'?name=Twilight-Desktop.zip'
+          $asset=curl.exe -fsS -X POST -H "Authorization: Bearer $env:GH_TOKEN" -H 'Content-Type: application/zip' --upload-file Twilight-Desktop.zip $url | ConvertFrom-Json
+          if($asset.digest -ne "sha256:$sha"){throw 'Desktop package not verified'}
+          Write-Host $sha
