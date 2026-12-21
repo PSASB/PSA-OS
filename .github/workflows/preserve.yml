@@ -1,0 +1,42 @@
+name: Preserve Twilight original
+on: workflow_dispatch
+permissions:
+  contents: write
+  actions: read
+jobs:
+  preserve:
+    if: github.event.repository.private && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    env:
+      GH_TOKEN: ${{ github.token }}
+      API: https://api.github.com/repos/PSASB/PSA-OS
+      RID: 491874585
+    steps:
+      - name: Verify private destination and saved archive
+        run: |
+          set -euo pipefail
+          gh api repos/PSASB/PSA-OS/releases/$RID | jq -e '.draft and .tag_name=="twilight-0.4-backup"'
+          curl -fLsS --retry 3 -H "Authorization: Bearer $GH_TOKEN" "$API/actions/artifacts/17427300818/zip" -o Twilight-0.4.zip
+          echo '5d70a1ddb0bebe812b71517687e662f75d342aa9349a440a27a74b327a809c04  Twilight-0.4.zip' | sha256sum -c -
+      - name: Preserve and verify each numbered part
+        run: |
+          set -euo pipefail
+          sha256sum Twilight-0.4.zip > SHA256SUMS
+          for i in 0 1 2 3 4; do
+            part=Twilight-0.4.zip.00$((i+1))
+            dd if=Twilight-0.4.zip of="$part" bs=8M skip=$((224*i)) count=224 status=none
+            sha256sum "$part" >> SHA256SUMS
+            digest=sha256:$(sha256sum "$part" | cut -d' ' -f1)
+            for attempt in 1 2 3; do
+              found=$(gh api repos/PSASB/PSA-OS/releases/$RID/assets | jq -r --arg n "$part" '.[]|select(.name==$n)|.digest')
+              if [ "$found" = "$digest" ]; then break; fi
+              if [ -n "$found" ]; then exit 1; fi
+              curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/octet-stream' --data-binary "@$part" "https://uploads.github.com/repos/PSASB/PSA-OS/releases/$RID/assets?name=$part" -o result.json && jq -e --arg d "$digest" '.digest==$d' result.json && break
+              sleep 5
+            done
+            gh api repos/PSASB/PSA-OS/releases/$RID/assets | jq -e --arg n "$part" --arg d "$digest" 'any(.[]; .name==$n and .digest==$d)'
+            rm "$part"
+          done
+          curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: text/plain' --data-binary @SHA256SUMS "https://uploads.github.com/repos/PSASB/PSA-OS/releases/$RID/assets?name=SHA256SUMS" | jq -e '.size>0'
+          cat SHA256SUMS
