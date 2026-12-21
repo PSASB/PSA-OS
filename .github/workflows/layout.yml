@@ -1,0 +1,18 @@
+name: Inspect shell distribution layouts
+on:
+  push:
+    paths: ['.github/workflows/layout.yml']
+permissions: {}
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          set -eo pipefail
+          for url in renzyxreal/WacOS/releases/download/build-69/WacOS-build-69.zip angelvc25/WPS5/releases/download/v1.1.7/WPS5.portable.v1.1.7.zip; do
+            curl -fsSL --retry 2 https://github.com/$url -o app.zip
+            sha256sum app.zip >> $GITHUB_STEP_SUMMARY
+            unzip -Z1 app.zip | grep -Ei '(^[^/]+$|instal.*ps1|setup.exe|wps5.*exe|wacosshell.exe|modo.txt|WacOSFinder.exe)' | head -60 >> $GITHUB_STEP_SUMMARY || true
+          done
+          curl -fsSL https://raw.githubusercontent.com/the-anonymous-vigilante/WacOS_2.0/build-69/instalador/instalar.ps1 -o instalar.ps1
+          sha256sum instalar.ps1 >> $GITHUB_STEP_SUMMARY
