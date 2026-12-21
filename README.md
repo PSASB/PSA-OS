@@ -1,22 +1,42 @@
-# PSA OS • Custom 0.3
+# PSA OS · Twilight
 
-A Windows 11 Pro experiment for Ryzen 5 3600 and RTX 3060 12 GB. [Image builds](https://github.com/PSASB/PSA-OS/actions/workflows/custom.yml) · [Full guest tests](https://github.com/PSASB/PSA-OS/actions/workflows/install.yml)
+A private Windows 11 Pro customization project for one Ryzen 5 3600 and GeForce RTX 3060 workstation. Twilight lets you move between a WacOS desktop and a WPS5 gaming interface while keeping Windows available.
 
-## Start safely
+[Current build and test record](docs/STATUS.md) · [Cloud recovery](docs/RECOVERY.md) · [Agent handoff](AGENTS.md) · [Actions](https://github.com/PSASB/PSA-OS/actions)
 
-Open the extracted PSA-Portable package and run PSA-OS.exe to preview the selector. The development build is unsigned. C opens Customize. Choose local JPG or PNG card art, a trusted executable or shortcut for each mode, the Tamil verse, default selection and full-screen preference. A/D or arrows select. Enter opens. F11 toggles full screen. XInput player one supports left/right, A and B. Physical controller testing is pending.
+![Twilight selector in the installed Windows VM](docs/VM-Selector.png)
 
-Esc or Windows exits the selector. Ctrl+Alt+Home requests normal WacOS shutdown or minimizes WPS5 and brings back PSA. A game may continue running. Save work and quit games before changing modes. PSA never force-closes a game. Automatic return detection requires direct EXE paths. If the hotkey is unavailable use Alt+Tab. Use Task Manager → Run new task → explorer.exe for desktop recovery if needed.
+## What works
 
-## Full environment • test account only
+The [December 21 VM run](https://github.com/PSASB/PSA-OS/actions/runs/50862940197) exercised installation, a planned restart, both launches, return to Home, reopening Gaming and direct switches both ways. It used 0.4 with a first-login patch. Check the [status record](docs/STATUS.md) for separate evidence for rebuilt media.
 
-The ISO includes the PSA files under PSA-Core and an OEM copy for the installed Windows drive. The image has no user passwords, disk partitioning automation, driver modifications, model weights or activation keys. It requires a separately licensed Windows installation. Installing Windows can erase data. The boot test alone does not validate desktop installation.
+[Workstation screenshot](docs/VM-Workstation.png) · [Gaming firewall prompt](docs/VM-Gaming-first-launch.png)
 
-Run Set up PSA OS.cmd from the installed PSA-Core folder on a fresh disposable account after reviewing Connect-Shells.ps1. The online setup requires Internet, verifies exact package hashes and requests confirmation. It installs [WacOS build 69](https://github.com/smartworldarafath/WacOS/releases/tag/build-69) in complete mode, uses [WPS5 portable 1.1.7](https://github.com/angelvc25/WPS5/releases/tag/v1.1.7) and writes both paths into the per-user selector settings. WacOS modifies user shell integration. Its own installer can change Finder associations and desktop appearance. Existing shell installs are deliberately left alone. The third-party packages are fetched directly for personal use. Never redistribute or mirror them.
+## Controls
 
-The optional PSA Startup shortcut starts the selector after Windows authentication. The physical installer does not turn on automatic authentication. Only the offline lab guest uses a random temporary password for setup and restart checks. A transient Windows welcome screen may still appear. The login template belongs only on disposable blank virtual media.
+| Action | Keyboard |
+| --- | --- |
+| Workstation | Ctrl + Alt + 1 |
+| Gaming | Ctrl + Alt + 2 |
+| Return to Twilight | Ctrl + Alt + Home |
+| Select and open | Left or Right, then Enter |
+| Customize card images, launch paths, verse and startup mode | C |
+| Toggle fullscreen | F11 |
+| Exit selector | Esc |
 
-**Undo** — Remove PSA OS.lnk from shell:startup. Exit WacOS normally and use its own uninstaller and installation log in %LOCALAPPDATA%\Programs\WacOS to restore affected settings. Close WPS5 and retain any profiles before removing the portable folder. Exit PSA and rename %LOCALAPPDATA%\PSA-OS\settings.xml to reset preferences. The selector itself leaves Explorer installed.
+Save work before switching. Twilight asks WacOS to shut down normally and minimizes WPS5. A game may continue running in the background. A firewall prompt can cover the launcher. The VM did not grant network access.
+
+## Installation boundary
+
+Use licensed Windows media and a backed-up test machine. Windows Setup can erase data. The consumer media leaves Windows authentication intact. Automatic sign-in and unattended partitioning are confined to the disposable lab.
+
+The ISO carries the selector, CLI, performance tools and shell installer. After Windows setup, review **Connect-Shells.ps1** and run **Set up PSA OS.cmd** in **C:\PSA-Core** from a fresh account. The installer asks for confirmation, retrieves hash-pinned publisher packages and offers startup after sign-in. Internet is required for those packages. Full WacOS can change desktop integration and folder associations. The remaster launcher requests Explorer desktop compatibility.
+
+Treat the media as private. Keep Windows images, third-party packages, product keys and tokens out of Git. The selector is unsigned. No GPU firmware patch, custom NVIDIA driver, model weights or automatic performance tuning is included.
+
+## Undo and performance
+
+Remove PSA OS.lnk from shell:startup. Exit WacOS normally and use its own uninstaller and installation log in %LOCALAPPDATA%\Programs\WacOS to restore affected settings. Close WPS5 and retain any profiles before removing the portable folder. Exit PSA and rename %LOCALAPPDATA%\PSA-OS\settings.xml to reset preferences. The selector itself leaves Explorer installed.
 
 ## Measure before tuning
 
@@ -32,8 +52,4 @@ Use a PowerShell session in PSA-Core. Respect local execution policy. Run one te
 .\Performance.ps1 -Mode Restore
 ~~~
 
-The headless CLI returns JSON. Simulated switches do not operate the real shells. Gaming mode samples NVIDIA telemetry and asks before stopping a managed model. Confirm all work is idle. For actual frame metrics, use the PresentMon CLI with the same warmed game scene, settings and cap for all three runs. Reports use the most sampled swap chain, mean throughput, reciprocal mean of the slowest 1% of frame times and p99 frame time. Frame statistics refer to application presentation intervals. AI tests use llama-bench with 512 prompt and 256 generation tokens, three repetitions. These are throughput tests, not quality tests. Keep output in %LOCALAPPDATA%\PSA-OS and compare like for like. The optional High Performance trial restores the previous plan on normal exit. Use Restore after interruption. No automatic overclocking, service disabling or global driver edits.
-
-## Cloud verification
-
-The Custom job compiles, renders a preview, creates media and runs diskless BIOS and UEFI smoke tests. The separate install workflow requires Windows license confirmation. Check its source ISO ID, hash and exact commit before relying on results. The private ISO expires after one day. Portable files and boot evidence last seven days. Full guest evidence lasts three days. A fresh MS_ISO_URL secret may be needed for a rebuild. Use only official Microsoft English US x64 media matching Build.ps1. GitHub private minutes and artifact usage count toward account allowances.
+The headless CLI reports JSON and supports simulation. Simulations cannot prove graphical mode switching. The physical controller, actual game performance, GPU driver behavior and AI throughput remain hardware checks.
