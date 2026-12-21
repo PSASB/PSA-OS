@@ -18,7 +18,7 @@ def save(path):
             print('Verified',path.name,sha,flush=True)
             return sha+'  '+path.name
         if i<3:
-            subprocess.run(['curl.exe','-fsS','-H','Authorization: Bearer '+os.environ['GH_TOKEN'],'-H','Content-Type: application/octet-stream','--data-binary','@'+path.name,dest['upload_url'].split('{')[0]+'?name='+path.name,'-o','upload.json'])
+            subprocess.run(['curl.exe','-fsS','-H','Authorization: Bearer '+os.environ['GH_TOKEN'],'-H','Content-Type: application/octet-stream','-X','POST','--upload-file',path.name,dest['upload_url'].split('{')[0]+'?name='+path.name,'-o','upload.json'])
             time.sleep(3)
     raise RuntimeError('Upload incomplete')
 iso=pathlib.Path('Twilight-0.4.1.iso')
