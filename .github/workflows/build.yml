@@ -10,6 +10,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Validate source and documentation
+        shell: pwsh
+        run: |
+          foreach ($file in Get-ChildItem -File -Filter '*.ps1') {
+            [void][scriptblock]::Create((Get-Content -Raw -LiteralPath $file.FullName))
+          }
+          python -m py_compile SaveMedia.py RestoreMedia.py
+          if ($LASTEXITCODE) {throw 'Python syntax check failed'}
+          foreach ($doc in 'README.md','AGENTS.md','docs/STATUS.md','docs/RECOVERY.md') {
+            foreach ($link in [regex]::Matches((Get-Content $doc -Raw),'\]\(([^)]+)\)')) {
+              $target=$link.Groups[1].Value
+              if ($target -match '^(https?://|#)') {continue}
+              $parent=Split-Path (Resolve-Path $doc).Path
+              if (!(Test-Path (Join-Path $parent $target))) {throw "Broken link $target in $doc"}
+            }
+          }
       - name: Check runner and exercise CLI
         shell: pwsh
         run: |
@@ -28,6 +44,7 @@ jobs:
           Compress-Archive PSA.ps1 PSA-Core.zip
           Get-FileHash PSA-Core.zip
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: PSA-Core
           path: PSA-Core.zip
