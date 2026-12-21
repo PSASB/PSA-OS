@@ -35,12 +35,19 @@ try{
 $payload=Join-Path $stage 'sources\$OEM$\$1\PSA-Core'
 New-Item -ItemType Directory -Path $payload | Out-Null
 Copy-Item (Join-Path $PSScriptRoot 'PSA.ps1') $payload
+foreach($item in 'Performance.ps1','Connect-Shells.ps1'){Copy-Item (Join-Path $PSScriptRoot $item) $payload}
+@'
+@echo off
+cd /d "%~dp0"
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0Connect-Shells.ps1"
+pause
+'@ | Set-Content (Join-Path $payload 'Set up PSA OS.cmd') -Encoding ascii
 Compile-Selector $root
 Copy-Item (Join-Path $root 'PSA-OS.exe') $payload
 Copy-Item $payload (Join-Path $stage 'PSA-Core') -Recurse
 $bios=Join-Path $stage 'boot\etfsboot.com'
 $efi=Join-Path $stage 'efi\microsoft\boot\efisys.bin'
 foreach($path in $bios,$efi){if(!(Test-Path $path)){throw 'Missing boot image'}}
-& $tool -m -o -u2 -udfver102 -lPSA_TEST "-bootdata:2#p0,e,b$bios#pEF,e,b$efi" $stage $out | Out-Host
+& $tool -m -o -u2 -udfver102 -lPSA_OS_03 "-bootdata:2#p0,e,b$bios#pEF,e,b$efi" $stage $out | Out-Host
 if($LASTEXITCODE){throw 'ISO creation failed'}
 Get-FileHash $out | ConvertTo-Json -Compress
