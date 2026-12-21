@@ -8,7 +8,7 @@ if($Check){@{ready=$ready;freeBytes=$folder.PSDrive.Free;oscdimg=(Test-Path $too
 function Compile-Selector([string]$outDir){
  $framework=Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319'
  $exe=Join-Path $outDir 'PSA-OS.exe'
- & "$framework\csc.exe" /nologo /codepage:65001 /target:winexe /optimize+ /platform:x64 "/out:$exe" "/lib:$framework\WPF" /r:PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Xaml.dll,System.Xml.dll (Join-Path $PSScriptRoot 'Selector.cs') | Out-Host
+ & "$framework\csc.exe" /nologo /codepage:65001 /target:winexe /optimize+ /platform:x64 "/resource:$PSScriptRoot\art\scene0.png,scene0.png" "/resource:$PSScriptRoot\art\scene1.png,scene1.png" "/out:$exe" "/lib:$framework\WPF" /r:PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Xaml.dll,System.Xml.dll (Join-Path $PSScriptRoot 'Selector.cs') | Out-Host
  if($LASTEXITCODE){throw 'Selector compilation failed'}
  $process=Start-Process -FilePath $exe -ArgumentList '--test' -WorkingDirectory $outDir -PassThru
  if(!$process.WaitForExit(45000)){throw 'Selector test timeout'}
@@ -48,6 +48,6 @@ Copy-Item $payload (Join-Path $stage 'PSA-Core') -Recurse
 $bios=Join-Path $stage 'boot\etfsboot.com'
 $efi=Join-Path $stage 'efi\microsoft\boot\efisys.bin'
 foreach($path in $bios,$efi){if(!(Test-Path $path)){throw 'Missing boot image'}}
-& $tool -m -o -u2 -udfver102 -lPSA_OS_03 "-bootdata:2#p0,e,b$bios#pEF,e,b$efi" $stage $out | Out-Host
+& $tool -m -o -u2 -udfver102 -lPSA_TWILIGHT "-bootdata:2#p0,e,b$bios#pEF,e,b$efi" $stage $out | Out-Host
 if($LASTEXITCODE){throw 'ISO creation failed'}
 Get-FileHash $out | ConvertTo-Json -Compress
