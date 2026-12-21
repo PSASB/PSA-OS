@@ -1,4 +1,4 @@
-name: PSA 0.3 isolated full install
+name: PSA Twilight 0.4 isolated full install
 on:
   workflow_dispatch:
     inputs:
@@ -55,8 +55,9 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           set -eo pipefail
-          curl -fsSL -H "Authorization: Bearer $TOKEN" https://api.github.com/repos/PSASB/PSA-OS/actions/artifacts/17421451813/zip | bsdtar -xOf - PSA-test.iso > test.iso 2> unpack.log || grep -Fq 'ZIP compressed data is wrong size' unpack.log
-          echo '89A339F4CDFB169F0223746649AB04A11CF884D7142008F0065D033A116BD42B  test.iso' | sha256sum -c -
+          curl -fsSL -H "Authorization: Bearer $TOKEN" https://api.github.com/repos/PSASB/PSA-OS/actions/artifacts/17427300818/zip | tee >(sha256sum > artifact.sha) | bsdtar -xOf - PSA-test.iso > test.iso 2> unpack.log || grep -Fq 'ZIP compressed data is wrong size' unpack.log
+          grep -q '^5d70a1ddb0bebe812b71517687e662f75d342aa9349a440a27a74b327a809c04 ' artifact.sha
+          sha256sum test.iso
           df -h .
       - name: Windows 11 Pro install and interactive guest smoke test
         timeout-minutes: 65
@@ -86,7 +87,7 @@ jobs:
                   last=time.time();i+=1
                   print('Frame',i,'free GiB',shutil.disk_usage('.').free//2**30, msg[-500:])
                   if shutil.disk_usage('.').free<1500*2**20: sys.exit('Low disk')
-                  cmd('screendump screen.ppm');time.sleep(1)
+                  cmd('sendkey shift') if 'REBOOT REQUESTED' in msg and 'RESTART AUTOLOGIN' not in msg else None;cmd('screendump screen.ppm');time.sleep(1)
                   if Path('screen.ppm').exists():
                       target='evidence/frame%03d.png'%i
                       subprocess.run(['convert','screen.ppm',target],check=True)
