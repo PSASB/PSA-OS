@@ -57,7 +57,13 @@ jobs:
         run: |
           if ($env:SOURCE_URL -notmatch '^https://software.download.prss.microsoft.com/') {throw 'Refresh MS_ISO_URL'}
           $src = Join-Path $env:RUNNER_TEMP Windows.iso
-          curl.exe -fsS --retry 2 --max-time 1000 $env:SOURCE_URL -o $src
+          for($attempt=1;$attempt -le 8;$attempt++){
+            curl.exe -fsS --connect-timeout 30 --speed-limit 5242880 --speed-time 50 --max-time 550 -C - $env:SOURCE_URL -o $src
+            $rc=$LASTEXITCODE
+            if($rc -eq 0){break}
+            if($rc -eq 33){$src=Join-Path $env:RUNNER_TEMP "retry$attempt.iso"}
+            Write-Host "Retry $attempt curl code $rc"
+          }
           if ($LASTEXITCODE) {throw 'Microsoft download failed'}
           $result = ./Build.ps1 -Source $src | ConvertFrom-Json
           $iso = $result.Path
