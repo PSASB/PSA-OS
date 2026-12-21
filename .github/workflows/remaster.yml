@@ -1,0 +1,47 @@
+name: Twilight 0.4.1 from existing ISO
+on: workflow_dispatch
+permissions:
+  actions: read
+  contents: write
+jobs:
+  remaster:
+    if: github.event.repository.private && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 105
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Compile and exercise fixed selector
+        run: ./Build.ps1 -Preview
+      - name: Install signed Microsoft ADK Deployment Tools
+        shell: pwsh
+        run: |
+          if ((Get-Item $env:RUNNER_TEMP).PSDrive.Free -lt 35GB) {throw 'Insufficient space'}
+          $exe = Join-Path $env:RUNNER_TEMP adksetup.exe
+          curl.exe -fsSL --retry 3 'https://go.microsoft.com/fwlink/?linkid=2289980' -o $exe
+          if ($LASTEXITCODE) {throw 'ADK download failed'}
+          $sig = Get-AuthenticodeSignature $exe
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation,') {throw 'Unexpected publisher'}
+          $p = Start-Process $exe -ArgumentList '/quiet /norestart /ceip off /features OptionId.DeploymentTools' -Wait -PassThru
+          if ($p.ExitCode -notin 0,3010) {throw "ADK exit $($p.ExitCode)"}
+          $check = ./Build.ps1 -Check | ConvertFrom-Json
+          if (!$check.ready) {throw 'Oscdimg unavailable'}
+          'ADK ready' >> $env:GITHUB_STEP_SUMMARY
+      - name: Restore existing cloud archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Set-Location $env:RUNNER_TEMP
+          curl.exe -fLsS --retry 3 -H "Authorization: Bearer $env:GH_TOKEN" https://api.github.com/repos/PSASB/PSA-OS/actions/artifacts/17427300818/zip -o original.zip
+          if($LASTEXITCODE -or (Get-FileHash original.zip).Hash -ne '5d70a1ddb0bebe812b71517687e662f75d342aa9349a440a27a74b327a809c04'){throw 'Original archive not verified'}
+          7z x original.zip PSA-test.iso -y
+          if((Get-FileHash PSA-test.iso).Hash -ne '7bec588c0c425fc9a40e418da0051e7472c2ae5d28b22c95b3d526640b9fe796'){throw 'ISO hash mismatch'}
+          Remove-Item -LiteralPath original.zip
+          exit 0
+      - name: Rebuild bootable UDF and check both payloads
+        run: ./Remaster.ps1 -Source (Join-Path $env:RUNNER_TEMP PSA-test.iso)
+      - name: Store and verify private ISO parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python SaveMedia.py
