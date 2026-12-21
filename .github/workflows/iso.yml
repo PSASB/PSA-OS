@@ -1,0 +1,59 @@
+name: PSA ISO
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  media:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install signed Microsoft ADK Deployment Tools
+        shell: pwsh
+        run: |
+          if ((Get-Item $env:RUNNER_TEMP).PSDrive.Free -lt 35GB) {throw 'Insufficient space'}
+          $exe = Join-Path $env:RUNNER_TEMP adksetup.exe
+          curl.exe -fsSL --retry 3 'https://go.microsoft.com/fwlink/?linkid=2289980' -o $exe
+          if ($LASTEXITCODE) {throw 'ADK download failed'}
+          $sig = Get-AuthenticodeSignature $exe
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation,') {throw 'Unexpected publisher'}
+          $p = Start-Process $exe -ArgumentList '/quiet /norestart /ceip off /features OptionId.DeploymentTools' -Wait -PassThru
+          if ($p.ExitCode -notin 0,3010) {throw "ADK exit $($p.ExitCode)"}
+          $check = ./Build.ps1 -Check | ConvertFrom-Json
+          if (!$check.ready) {throw 'Oscdimg unavailable'}
+          'ADK ready' >> $env:GITHUB_STEP_SUMMARY
+      - name: Download official media and build dual boot ISO
+        shell: pwsh
+        env:
+          SOURCE_URL: ${{ secrets.MS_ISO_URL }}
+        run: |
+          if ($env:SOURCE_URL -notmatch '^https://software.download.prss.microsoft.com/') {throw 'Refresh MS_ISO_URL'}
+          $src = Join-Path $env:RUNNER_TEMP Windows.iso
+          curl.exe -fsS --retry 2 --max-time 1000 $env:SOURCE_URL -o $src
+          if ($LASTEXITCODE) {throw 'Microsoft download failed'}
+          $result = ./Build.ps1 -Source $src | ConvertFrom-Json
+          $iso = $result.Path
+          if (!$iso) {throw 'No output'}
+          $image = Mount-DiskImage -ImagePath $iso -PassThru
+          try {
+            $root = ($image | Get-Volume).DriveLetter + ':\'
+            foreach ($file in 'setup.exe','efi\boot\bootx64.efi','sources\boot.wim','bootmgr') {
+              if (!(Test-Path (Join-Path $root $file))) {throw $file}
+            }
+            $cli = Join-Path $root 'sources\$OEM$\$1\PSA-Core\PSA.ps1'
+            if ((Get-FileHash -LiteralPath $cli).Hash -ne (Get-FileHash PSA.ps1).Hash) {throw 'CLI mismatch'}
+          } finally {Dismount-DiskImage -ImagePath $iso | Out-Null}
+          New-Item -Type Directory dist | Out-Null
+          Move-Item -LiteralPath $iso -Destination dist/PSA-test.iso
+          "$($result.Hash)  PSA-test.iso" | Set-Content dist/SHA256.txt -Encoding ascii
+          "ISO SHA256 $($result.Hash)" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PSA-test-media
+          path: dist/
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
