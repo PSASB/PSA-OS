@@ -1,4 +1,4 @@
-name: PSA Custom 0.3
+name: PSA Twilight 0.4
 on:
   workflow_dispatch:
   push:
@@ -86,7 +86,7 @@ jobs:
       - id: publish
         uses: actions/upload-artifact@v4
         with:
-          name: PSA-Custom-0.3
+          name: PSA-Twilight-0.4
           path: dist/
           compression-level: 0
           retention-days: 1
