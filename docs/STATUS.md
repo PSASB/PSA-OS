@@ -7,15 +7,24 @@ Last checked 21 December 2026 UTC. Follow the linked runs for newer results.
 | Original Twilight 0.4 | [Backup](RECOVERY.md) | Preserved in five verified parts and a checksum file |
 | Selector and shell lifecycle | [Guest run 50862940197](https://github.com/PSASB/PSA-OS/actions/runs/50862940197) · [Tested source](https://github.com/PSASB/PSA-OS/commit/2afc6f355646c2cb31d8e19e6a06f5aa9c4857b9) | Passed complete switch sequence with first-sign-in patch |
 | Integration | [Main source](https://github.com/PSASB/PSA-OS/commit/5ee635b3710e5128cdc7348b6f0a539f703e7123) | Same selector, optional Explorer compatibility |
-| Standard remaster | [Run 50902152947](https://github.com/PSASB/PSA-OS/actions/runs/50902152947) | Check packaging and upload separately. Draft 491875750 |
-| Compressed Pro candidate | [Run 50905521921](https://github.com/PSASB/PSA-OS/actions/runs/50905521921) | Priority build. Draft 491896669. Direct ISO installation pending |
+| Standard remaster | [Run 50902152947](https://github.com/PSASB/PSA-OS/actions/runs/50902152947) | [Stored and verified](https://github.com/PSASB/PSA-OS/releases/tag/untagged-08a8b1edd7b7e99f71c7) · [Direct VM run](https://github.com/PSASB/PSA-OS/actions/runs/50910091516) |
+| Compressed Pro candidate | [Run 50908952047](https://github.com/PSASB/PSA-OS/actions/runs/50905521921) | Priority build. Draft 491896669. Direct ISO installation pending |
+
+## Verified packages
+
+| Private file | Bytes | SHA-256 |
+| --- | ---: | --- |
+| [Twilight Desktop ZIP](https://github.com/PSASB/PSA-OS/releases/tag/untagged-d633ee0f3abcac869c8a) | 5,373,184 | `a785474726e421ab38ad7e187d44eb6aa36ed8d3e1156b215876e82c34f4207e` |
+| Standard 0.4.1 ISO, joined | 9,034,588,160 | `cb129339523e86cc403711551f1b48cfa939d58f3ed96c76f237d20ba6d1694f` |
+
+[Desktop build](https://github.com/PSASB/PSA-OS/actions/runs/50911189500) verified the preview, ZIP contents and server digest. The standalone ZIP contains its build-time README. Use the current root README for standalone setup instructions.
 
 ## Next action
 
-Inspect the compressed candidate's last step. If it failed, identify the first failing log line. If it passed, verify the draft assets and ISO hash, then test that exact ISO without replacing PSA-Core in the guest. Preserve the previous successful test as a baseline. The original remaster workflow references the expiring artifact. Check the recovery source before rerunning.
+Inspect the compressed candidate's last step. If it failed, identify the first failing log line. If it passed, verify the draft assets and ISO hash, then test that exact ISO without replacing PSA-Core in the guest. Preserve the previous successful test as a baseline. The current remaster workflow uses RestoreMedia.py to recover draft 491874585. For a new build choose an empty private destination before running SaveMedia.py.
 
 ## Limits
 
-The Gaming screenshot shows the Windows Firewall prompt. Guest checks measured responsive windows and mode transitions. They did not play a game, benchmark an AI model or exercise a real NVIDIA GPU. Physical sign-in is unchanged. Google Drive delivery is unconfirmed.
+The Gaming screenshot shows the Windows Firewall prompt. Guest checks measured responsive windows and mode transitions. They did not play a game, benchmark an AI model or exercise a real NVIDIA GPU. Physical sign-in is unchanged. Delivery is via private GitHub drafts only. No Google Drive copy.
 
 The repository is private. An AI needs authorized repository access to read the handoff and Actions logs. Start at [AGENTS.md](../AGENTS.md).
