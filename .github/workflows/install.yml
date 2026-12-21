@@ -55,8 +55,8 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           set -eo pipefail
-          curl -fsSL -H "Authorization: Bearer $TOKEN" https://api.github.com/repos/PSASB/PSA-OS/actions/artifacts/17416158294/zip | bsdtar -xOf - PSA-test.iso > test.iso 2> unpack.log || grep -Fq 'ZIP compressed data is wrong size' unpack.log
-          echo '2C49F2AC8CCFD238CE23D50A0A0BD6D43CFE3B0461BB1206D7C367C3197B9087  test.iso' | sha256sum -c -
+          curl -fsSL -H "Authorization: Bearer $TOKEN" https://api.github.com/repos/PSASB/PSA-OS/actions/artifacts/17421451813/zip | bsdtar -xOf - PSA-test.iso > test.iso 2> unpack.log || grep -Fq 'ZIP compressed data is wrong size' unpack.log
+          echo '89A339F4CDFB169F0223746649AB04A11CF884D7142008F0065D033A116BD42B  test.iso' | sha256sum -c -
           df -h .
       - name: Windows 11 Pro install and interactive guest smoke test
         timeout-minutes: 65
@@ -95,7 +95,7 @@ jobs:
                   seen=msg
                   Path('evidence/status.txt').write_text(msg[-1200:])
                   if 'PSA FAIL' in msg:sys.exit('Guest test failure')
-                  if all(x in msg for x in ['PSA DESKTOP','DIGESTS OK','WPS5 READY','WACOS FULL','BOUND BOTH','WINDOW PSA','WINDOW WPS5','WINDOW WacOS','PSA TEST COMPLETE']):
+                  if all(x in msg for x in ['PSA DESKTOP','DIGESTS OK','WPS5 READY','WACOS FULL','BOUND BOTH','REBOOT REQUESTED','RESTART AUTOLOGIN','RETURN VERIFIED','WINDOW PSA','WINDOW WPS5','WINDOW WacOS','PSA TEST COMPLETE']):
                       cmd('quit');sys.exit(0)
               time.sleep(3)
           sys.exit('Guest installation timed out')
