@@ -53,7 +53,7 @@ public class Selector : Window {
   using(var d=g.Open()){
    Action<string,string> fill=(color,path)=>d.DrawGeometry(Brush(color),null,Geometry.Parse(path));
    var sky=new LinearGradientBrush();sky.StartPoint=new Point(0,0);sky.EndPoint=new Point(0,1);
-   sky.GradientStops.Add(new GradientStop(Brush(day?"#235279":"#122B3D"),0));sky.GradientStops.Add(new GradientStop(Brush(day?"#91CEDE":"#669A91"),.42));sky.GradientStops.Add(new GradientStop(Brush(day?"#FBEAC0":"#FFCF95"),.65));
+   sky.GradientStops.Add(new GradientStop(Brush(day?"#235279":"#122B3D").Color,0));sky.GradientStops.Add(new GradientStop(Brush(day?"#91CEDE":"#669A91").Color,.42));sky.GradientStops.Add(new GradientStop(Brush(day?"#FBEAC0":"#FFCF95").Color,.65));
    d.DrawRectangle(sky,null,new Rect(0,0,464,538));
    if(day){
     fill("#70FFFFEB","M0,223 Q63,218 85,199 Q119,171 158,207 L222,216 L0,229Z M280,188 Q317,187 347,160 Q385,140 422,174 L464,181 L464,197Z");
