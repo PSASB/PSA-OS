@@ -45,17 +45,27 @@ try{
   if(Get-Process WacOSShell -ErrorAction SilentlyContinue){Report 'WORKSTATION ALREADY ACTIVE'}
   Report 'SELECTOR READY'
   Start-Sleep 2
+  Add-Type -Name State -Namespace Lab -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool IsIconic(System.IntPtr hwnd);'
+  function VerifyHome($name){
+   for($j=0;$j -lt 35;$j++){
+    Start-Sleep 2
+    $ui.Refresh()
+    if($ui.HasExited){throw 'Selector exited'}
+    if($ui.MainWindowHandle -ne 0 -and $ui.Responding -and ![Lab.State]::IsIconic($ui.MainWindowHandle) -and !(Get-Process WacOSShell -ErrorAction SilentlyContinue) -and (Get-Process explorer -ErrorAction SilentlyContinue)){
+     Report "HOME VERIFIED $name";Start-Sleep 6;return
+    }
+   }
+   throw "No return from $name"
+  }
+  Report 'INPUT WORK'
+  $w=WindowTest $paths[0].InnerText 'WacOS' $false
+  Start-Sleep 30
+  Report 'INPUT HOME WORK'
+  VerifyHome 'WORK'
   Report 'INPUT GAME'
   $g=WindowTest $paths[1].InnerText 'WPS5' $false
   Report 'INPUT HOME GAME'
-  Start-Sleep 12
-  $ui.Refresh();if(!$ui.Responding){throw 'Selector unresponsive'}
-  Report 'INPUT WORK'
-  $w=WindowTest $paths[0].InnerText 'WacOS' $false
-  Report 'INPUT HOME WORK';Start-Sleep 25
-  if(Get-Process WacOSShell -ErrorAction SilentlyContinue){throw 'WacOS still running'}
-  if(!(Get-Process explorer -ErrorAction SilentlyContinue)){throw 'Explorer missing'}
-  if(!$keys.AppActivate($ui.Id)){throw 'Selector did not return'}
+  VerifyHome 'GAME'
   Report 'RETURN VERIFIED';Start-Sleep 5
   Report 'PSA TEST COMPLETE';return
  }
