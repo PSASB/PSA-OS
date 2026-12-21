@@ -1,10 +1,10 @@
 import os, pathlib, hashlib, json, subprocess, time
 os.chdir(os.environ['RUNNER_TEMP'])
-repo='repos/PSASB/PSA-OS/releases/491875750'
+repo='repos/PSASB/PSA-OS/releases/491896669'
 def get(path):
     return json.loads(subprocess.check_output(['gh','api',path]))
 dest=get(repo)
-assert dest['draft'] and dest['tag_name']=='twilight-0.4.1'
+assert dest['draft'] and dest['tag_name']=='twilight-0.4.1-pro'
 def digest(path):
     with open(path,'rb') as f:
         return hashlib.file_digest(f,'sha256').hexdigest()
@@ -24,7 +24,7 @@ def save(path):
 iso=pathlib.Path('Twilight-0.4.1.iso')
 sums=[digest(iso)+'  '+iso.name]
 with iso.open('rb') as f:
-    for i in range(1,6):
+    for i in range(1, 1+(iso.stat().st_size+1879048191)//1879048192):
         part=pathlib.Path(str(iso)+'.%03d'%i)
         with part.open('wb') as out:
             for _ in range(224):
