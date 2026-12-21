@@ -84,7 +84,7 @@ jobs:
           qemu-img create -f qcow2 lab.qcow2 80G
           cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd vars.fd
           swtpm socket --tpmstate dir=tpm --ctrl type=unixio,path=tpm/socket --tpm2 --daemon
-          qemu-system-x86_64 -machine q35,accel=kvm,smm=on -cpu host -smp 2 -m 5300 -nic none -display none -vga std -smbios type=1,manufacturer=PSALab,product=PSATest -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd -drive if=pflash,format=raw,file=vars.fd -global driver=cfi.pflash01,property=secure,value=on -chardev socket,id=chrtpm,path=tpm/socket -tpmdev emulator,id=tpm0,chardev=chrtpm -device tpm-tis,tpmdev=tpm0 -drive file=lab.qcow2,if=ide,index=0,format=qcow2,cache=writeback,discard=unmap -drive file=test.iso,index=2,media=cdrom,readonly=on,format=raw -device qemu-xhci -drive file=kit.img,if=none,id=kit,format=raw,readonly=on -device usb-storage,drive=kit,removable=on -boot order=c,once=d,menu=off -serial file:guest.log -monitor unix:monitor,server=on,wait=off &
+          qemu-system-x86_64 -machine q35,accel=kvm,smm=on -cpu host -smp 2 -m 4608 -nic none -display none -vga std -smbios type=1,manufacturer=PSALab,product=PSATest -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd -drive if=pflash,format=raw,file=vars.fd -global driver=cfi.pflash01,property=secure,value=on -chardev socket,id=chrtpm,path=tpm/socket -tpmdev emulator,id=tpm0,chardev=chrtpm -device tpm-tis,tpmdev=tpm0 -drive file=lab.qcow2,if=ide,index=0,format=qcow2,cache=writeback,discard=unmap -drive file=test.iso,index=2,media=cdrom,readonly=on,format=raw -device qemu-xhci -drive file=kit.img,if=none,id=kit,format=raw,readonly=on -device usb-storage,drive=kit,removable=on -boot order=c,once=d,menu=off -serial file:guest.log -monitor unix:monitor,server=on,wait=off &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           python3 -u - <<'PY'
@@ -105,7 +105,7 @@ jobs:
                   last=time.time();i+=1
                   print('Frame',i,'free GiB',shutil.disk_usage('.').free//2**30, msg[-500:])
                   if shutil.disk_usage('.').free<1500*2**20: sys.exit('Low disk')
-                  cmd('sendkey shift') if 'REBOOT REQUESTED' in msg and 'RESTART AUTOLOGIN' not in msg else None;cmd('screendump screen.ppm');time.sleep(1)
+                  cmd('sendkey shift') if 'RESTART AUTOLOGIN' not in msg else None;cmd('screendump screen.ppm');time.sleep(1)
                   if Path('screen.ppm').exists():
                       target='evidence/frame%03d.png'%i
                       subprocess.run(['convert','screen.ppm',target],check=True)
@@ -116,6 +116,10 @@ jobs:
                           sent.add(marker)
                           for key in keys:
                               cmd('sendkey '+key);time.sleep(1)
+                  if 'FIRST LOGON' in msg and 'PSA DESKTOP' not in msg and 'first_at' not in globals():first_at=time.time()
+                  if 'first_at' in globals() and 'PSA DESKTOP' not in msg and time.time()-first_at>240:sys.exit('Guest startup stalled')
+                  if 'REBOOT REQUESTED' in msg and 'reboot_at' not in globals():reboot_at=time.time()
+                  if 'reboot_at' in globals() and 'RESTART AUTOLOGIN' not in msg and time.time()-reboot_at>480:sys.exit('Restart stalled')
                   seen=msg
                   Path('evidence/status.txt').write_text(msg[-1200:])
                   if 'RESTART AUTOLOGIN' in msg and 'BdsDxe: loading' in msg.split('RESTART AUTOLOGIN')[-1]:sys.exit('Unexpected second restart')
