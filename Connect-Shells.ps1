@@ -43,13 +43,13 @@ try{
   [xml]$settings=Get-Content (Join-Path $base 'settings.xml') -Raw -Encoding UTF8
   $paths=$settings.SelectNodes('/Preferences/Apps/string')
   if(Get-Process WacOSShell -ErrorAction SilentlyContinue){Report 'WORKSTATION ALREADY ACTIVE'}
-  if(!$keys.AppActivate($ui.Id)){throw 'Cannot activate PSA'}
+  Report 'SELECTOR READY'
   Start-Sleep 2
   Report 'INPUT GAME'
   $g=WindowTest $paths[1].InnerText 'WPS5' $false
   Report 'INPUT HOME GAME'
   Start-Sleep 12
-  if(!$keys.AppActivate($ui.Id)){throw 'Cannot activate PSA after Gaming'}
+  $ui.Refresh();if(!$ui.Responding){throw 'Selector unresponsive'}
   Report 'INPUT WORK'
   $w=WindowTest $paths[0].InnerText 'WacOS' $false
   Report 'INPUT HOME WORK';Start-Sleep 25

@@ -48,7 +48,7 @@ public class Selector : Window {
    cards[i].MouseLeftButtonUp+=delegate{FocusMode(n);Launch();};
   }
   verse=Label("பாதம் முதல் வானம் வரை எந்தன் களம்\nபார்வை படும் தூரம் ஆளப் போகும் நிலம்\nசேனை தேவையில்லை நானே எந்தன் பலம்",230,163,15);verse.FontFamily=new FontFamily("Nirmala UI");verse.Width=420;verse.TextAlignment=TextAlignment.Center;verse.IsHitTestVisible=false;verse.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=6,ShadowDepth=1};
-  var hints=Label("←  →   Select         Enter   Open         C   Customize         F   Full screen         Ctrl+Alt+Home   Return         Esc   Windows",0,706,15);hints.Width=1366;hints.TextAlignment=TextAlignment.Center;hints.Foreground=Brush("#BEC7DA");
+  var hints=Label("Ctrl+Alt+1   Workstation      Ctrl+Alt+2   Gaming      ← →   Select      Enter   Open         C   Customize         F   Full screen         Ctrl+Alt+Home   Return         Esc   Windows",0,706,15);hints.Width=1366;hints.TextAlignment=TextAlignment.Center;hints.Foreground=Brush("#BEC7DA");
   Refresh();FocusMode(p.First);if(p.Full&&!test)Fullscreen();
   ContentRendered+=delegate{Activate();Keyboard.Focus(this);};
   PreviewKeyDown+=delegate(object o,KeyEventArgs e){if(editing||e.IsRepeat)return;switch(e.Key){case Key.A:case Key.Left:FocusMode(0);break;case Key.D:case Key.Right:FocusMode(1);break;case Key.Tab:FocusMode(1-active);break;case Key.Space:case Key.Enter:Launch();break;case Key.C:Edit();break;case Key.F:case Key.F11:Fullscreen();break;case Key.Escape:case Key.Back:Close();break;default:return;}e.Handled=true;};
@@ -86,7 +86,7 @@ public class Selector : Window {
  [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);
  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
  [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h,int cmd);
- IntPtr hwnd;int running=-1,ticks;bool waiting,hot,pendingGame;
+ IntPtr hwnd;int running=-1,ticks;bool waiting,hot,pendingGame,workKey,gameKey;
  Process FindApp(int n){string f=p.Apps[n];if(String.IsNullOrEmpty(f)||!f.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))return null;
  foreach(var proc in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(f)))try{if(proc.SessionId==Process.GetCurrentProcess().SessionId && String.Equals(proc.MainModule.FileName,f,StringComparison.OrdinalIgnoreCase))return proc;}catch{}return null;}
  void ReturnHome(string reason){running=-1;pendingGame=false;waiting=false;Show();WindowState=p.Full?WindowState.Maximized:WindowState.Normal;Activate();SetForegroundWindow(hwnd);status.Text=reason;}
@@ -99,8 +99,14 @@ public class Selector : Window {
   try{Process.Start(new ProcessStartInfo(p.Apps[0],"--sair"){WorkingDirectory=Path.GetDirectoryName(p.Apps[0])});waiting=true;ticks=0;return;}catch{ReturnHome("Use WacOS Quit to restore Explorer.");return;}}
  if(running==1){var game=FindApp(1);if(game!=null && game.MainWindowHandle!=IntPtr.Zero)ShowWindowAsync(game.MainWindowHandle,6);}
  ReturnHome("Applications remain open. Save your work before switching.");}
- void Session(){SourceInitialized+=delegate{hwnd=new System.Windows.Interop.WindowInteropHelper(this).Handle;var src=System.Windows.Interop.HwndSource.FromHwnd(hwnd);src.AddHook(Message);hot=RegisterHotKey(hwnd,102,0x4003,0x24);if(!hot)status.Text="Ctrl+Alt+Home unavailable. Use Alt+Tab to return.";};Closed+=delegate{if(hot)UnregisterHotKey(hwnd,102);};}
- IntPtr Message(IntPtr h,int m,IntPtr w,IntPtr l,ref bool handled){if(m==0x312&&w.ToInt32()==102){handled=true;Dispatcher.BeginInvoke(new Action(SwitchBack));}return IntPtr.Zero;}
+ void Session(){SourceInitialized+=delegate{hwnd=new System.Windows.Interop.WindowInteropHelper(this).Handle;var src=System.Windows.Interop.HwndSource.FromHwnd(hwnd);src.AddHook(Message);hot=RegisterHotKey(hwnd,102,0x4003,0x24);workKey=RegisterHotKey(hwnd,103,0x4003,0x31);gameKey=RegisterHotKey(hwnd,104,0x4003,0x32);if(!workKey||!gameKey)status.Text="Mode shortcut unavailable. Use arrows and Enter.";if(!hot)status.Text="Ctrl+Alt+Home unavailable. Use Alt+Tab to return.";};Closed+=delegate{if(workKey)UnregisterHotKey(hwnd,103);if(gameKey)UnregisterHotKey(hwnd,104);if(hot)UnregisterHotKey(hwnd,102);};}
+ IntPtr Message(IntPtr h,int m,IntPtr w,IntPtr l,ref bool handled){if(m==0x312&&(w.ToInt32()==103||w.ToInt32()==104)){
+ int mode=w.ToInt32()-103;handled=true;Dispatcher.BeginInvoke(new Action(delegate{
+ if(editing||waiting)return;
+ if(running==1&&mode==0)SwitchBack();
+ FocusMode(mode);Launch();
+ }));}
+ else if(m==0x312&&w.ToInt32()==102){handled=true;Dispatcher.BeginInvoke(new Action(SwitchBack));}return IntPtr.Zero;}
  void Launch(){try{string app=p.Apps[active];if(String.IsNullOrEmpty(app)||!File.Exists(app)){status.Text="Choose the installed "+(active==0?"WacOS":"WPS5")+" launcher in Customize. Windows stays available.";return;}
  if(!Array.Exists(new[]{".exe",".lnk"},x=>String.Equals(Path.GetExtension(app),x,StringComparison.OrdinalIgnoreCase)))throw new Exception("Select an executable or shortcut.");
  if(waiting)return;
