@@ -1,3 +1,6 @@
 [submodule "third_party/gpu-unlock"]
     path = third_party/gpu-unlock
     url = https://github.com/Zagitta/gpu-unlock.git
+[submodule "third_party/windows-gpu-unlock"]
+    path = third_party/windows-gpu-unlock
+    url = https://github.com/impacifist/Windows-GPU-UNLOCK.git

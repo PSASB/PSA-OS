@@ -1,0 +1,25 @@
+name: Workstation GPU Windows integration
+on:
+  push:
+    branches: [experimental/gpu-unlock]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: Verify upstream revision and desktop integration
+        shell: powershell
+        run: |
+          if((git -C third_party/windows-gpu-unlock rev-parse HEAD) -ne '482596e329eea9a197279c32cb215a9530a13cf3'){throw 'Wrong Windows source'}
+          ./WorkstationGPU.ps1 -Mode Test
+          $status=./WorkstationGPU.ps1 | ConvertFrom-Json
+          if($status.HardwareValidation -ne 'Unverified'){throw 'Invalid hardware status'}
+      - name: Test upstream Windows tools with fixtures
+        working-directory: third_party/windows-gpu-unlock
+        run: python -m unittest discover -s tools -p "test_*.py" -v
