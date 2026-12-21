@@ -1,0 +1,34 @@
+name: PSA headless build
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check runner and exercise CLI
+        shell: pwsh
+        run: |
+          $drive = (Get-Item $env:RUNNER_TEMP).PSDrive
+          $free = [math]::Round($drive.Free / 1GB, 2)
+          $adk = Test-Path "${env:ProgramFiles(x86)}\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe"
+          "Free disk $free GiB. ADK Oscdimg present = $adk" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($mode in 'status','gaming','workstation','headless') {
+            $r = pwsh -NoProfile -NonInteractive -File ./PSA.ps1 -Mode $mode -Simulate | ConvertFrom-Json
+            if ($LASTEXITCODE -or !$r.target -or !$r.dryRun -or $r.mode -ne $mode) { throw $mode }
+          }
+          $r = pwsh -NoProfile -NonInteractive -File ./PSA.ps1 -Mode gaming -Simulate -Busy | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 3 -or $r.plan.Count) { throw 'Busy guard failed' }
+          pwsh -NoProfile -NonInteractive -File ./PSA.ps1 -Mode status
+          if ($LASTEXITCODE) { throw 'Inventory failed' }
+          Compress-Archive PSA.ps1 PSA-Core.zip
+          Get-FileHash PSA-Core.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PSA-Core
+          path: PSA-Core.zip
+          retention-days: 1
