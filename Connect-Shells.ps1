@@ -89,7 +89,15 @@ try{
  else{[xml]$doc='<Preferences><Apps><string/><string/></Apps><Art><string/><string/></Art><Verse>true</Verse><Full>true</Full><First>0</First></Preferences>'}
  $nodes=$doc.SelectNodes('/Preferences/Apps/string')
  if($nodes.Count -ne 2){throw 'Unexpected settings format'}
- $nodes[0].InnerText=$shell;$nodes[1].InnerText=$wps;$doc.Save($file)
+ $nodes[0].InnerText=$shell;$nodes[1].InnerText=$wps;$tmp=$file+'.'+[guid]::NewGuid()+'.tmp'
+ $stream=[IO.File]::Open($tmp,'CreateNew','Write','None')
+ try{$doc.Save($stream);$stream.Flush($true)}finally{$stream.Dispose()}
+ $check=New-Object System.Xml.XmlDocument
+ $check.Load($tmp)
+ if($check.Preferences.Apps.string[0] -ne $shell -or $check.Preferences.Apps.string[1] -ne $wps){throw 'Shell settings mismatch'}
+ if(Test-Path $file){[IO.File]::Replace($tmp,$file,$file+'.previous')}else{[IO.File]::Move($tmp,$file)}
+ $check.Load($file)
+ Report 'SETTINGS VERIFIED'
  $lnk=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'PSA OS.lnk'))
  $lnk.TargetPath=$selector;$lnk.WorkingDirectory=$PSScriptRoot;$lnk.Save()
  Report 'BOUND BOTH'
@@ -104,6 +112,6 @@ try{
   $test.TargetPath="$PSHOME\powershell.exe"
   $test.Arguments='-NoProfile -ExecutionPolicy RemoteSigned -File "'+$PSCommandPath+'" -VMTest -VerifyRestart'
   $test.WindowStyle=7;$test.Save()
-  Report 'REBOOT REQUESTED';$serial.Close();shutdown.exe /r /t 5
+  Start-Sleep 20;Report 'REBOOT REQUESTED';$serial.Close();shutdown.exe /r /t 15
  }
 }catch{Report ('PSA FAIL '+$_.Exception.Message+' line '+$_.InvocationInfo.ScriptLineNumber);throw}finally{if($VMTest){$serial.Close()}}
