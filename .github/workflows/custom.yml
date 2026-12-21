@@ -1,4 +1,4 @@
-name: PSA Custom 0.2
+name: PSA Custom 0.3
 on:
   workflow_dispatch:
   push:
@@ -16,12 +16,15 @@ jobs:
       mediaid: ${{ steps.publish.outputs.artifact-id }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Compile and test customizable selector
         shell: pwsh
-        run: ./Build.ps1 -Preview
+        run: |
+          foreach ($name in 'Performance.ps1','Connect-Shells.ps1') { [void][scriptblock]::Create((Get-Content $name -Raw)) }
+          ./Performance.ps1 -Mode Test
+          ./Build.ps1 -Preview
       - uses: actions/upload-artifact@v4
         with:
           name: PSA-Portable
@@ -29,6 +32,8 @@ jobs:
             PSA-OS.exe
             PSA.ps1
             Selector.png
+            Connect-Shells.ps1
+            Performance.ps1
           retention-days: 7
       - name: Install signed Microsoft ADK Deployment Tools
         shell: pwsh
@@ -81,7 +86,7 @@ jobs:
       - id: publish
         uses: actions/upload-artifact@v4
         with:
-          name: PSA-Custom-0.2
+          name: PSA-Custom-0.3
           path: dist/
           compression-level: 0
           retention-days: 1
