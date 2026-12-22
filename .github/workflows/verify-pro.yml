@@ -82,8 +82,7 @@ jobs:
             cat "$part" >> test.iso
             rm "$part"
           done
-          echo '__HASH__  test.iso' | sha256sum -c -
-          df -h .
+          echo "$expected  test.iso" | sha256sum -c -
       - name: Windows 11 Pro install and interactive guest smoke test
         timeout-minutes: 75
         run: |
