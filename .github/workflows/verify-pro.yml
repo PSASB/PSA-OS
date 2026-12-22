@@ -73,15 +73,7 @@ jobs:
           fetch SHA256SUMS
           expected=$(awk '$2=="Twilight-0.4.1.iso" {print $1}' SHA256SUMS)
           [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
-          count=$(grep -Ec '  Twilight-0\.4\.1\.iso\.[0-9]{3}
-            part=Twilight-0.4.1.iso.$suffix
-            fetch "$part"
-            grep -F "  $part" SHA256SUMS | sha256sum -c -
-            cat "$part" >> test.iso
-            rm "$part"
-          done
-          echo "$expected  test.iso" | sha256sum -c -
-          df -h . SHA256SUMS)
+          count=$(grep -Fc '  Twilight-0.4.1.iso.' SHA256SUMS)
           test "$count" -ge 2 && test "$count" -le 5 || exit 1
           for suffix in $(seq -f '%03g' 1 "$count"); do
             part=Twilight-0.4.1.iso.$suffix
