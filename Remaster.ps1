@@ -2,6 +2,9 @@ param([Parameter(Mandatory)][string]$Source)
 $ErrorActionPreference='Stop'
 if($env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Hosted runner only'}
 if((Get-FileHash $Source).Hash -ne '7bec588c0c425fc9a40e418da0051e7472c2ae5d28b22c95b3d526640b9fe796'){throw 'Wrong base'}
+$builder=Join-Path $env:RUNNER_TEMP 'twilight-media.exe'
+rustc --edition=2021 -D warnings -O (Join-Path $PSScriptRoot 'tools/media.rs') -o $builder
+if($LASTEXITCODE){throw 'Rust compilation failed'}
 $stage=Join-Path $env:RUNNER_TEMP 'media'
 $out=Join-Path $env:RUNNER_TEMP 'Twilight-0.4.1.iso'
 $tool=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe'
@@ -38,10 +41,8 @@ $after=(Get-Item $esd).Length
 if($after -ge $before){throw 'No space saved'}
 Write-Host "Compressed installation image from $before to $after"
 Remove-Item -LiteralPath $wim -Force
-$bios=Join-Path $stage 'boot\etfsboot.com'
-$efi=Join-Path $stage 'efi\microsoft\boot\efisys.bin'
-& $tool -m -o -u2 -udfver102 -lPSA_TWILIGHT "-bootdata:2#p0,e,b$bios#pEF,e,b$efi" $stage $out
-if($LASTEXITCODE){throw 'ISO creation failed'}
+& $builder master $stage $tool $out
+if($LASTEXITCODE){throw 'Rust media builder failed'}
 $built=Mount-DiskImage -ImagePath $out -PassThru
 try{
  $drive=($built|Get-Volume).DriveLetter+':\'
